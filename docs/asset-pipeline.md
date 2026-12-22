@@ -1,0 +1,93 @@
+# Asset pipeline — Angkor Wat living reconstruction
+
+Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This document is the ingest and alignment contract for every later step. **Do not invent geospatial or historical measurements.** If a source does not publish a coordinate, dimension, or license, record the gap instead of filling it.
+
+## Scene frame
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Site anchor | 13.4125° N, 103.8670° E | Project WGS84 origin |
+| Ellipsoid | WGS84 | EPSG:4979 / 3D Tiles default |
+| Runtime scene | +X west, +Y up, +Z north | `3d-tiles-renderer` `ReorientationPlugin` at the site anchor |
+| Live tileset local box | +X east, +Y north, +Z up | Planet / Geofox `tileset.json` `root.boundingVolume.box` |
+| Live tileset global frame | WGS84 ECEF via `root.transform` | Inspected 2026-12-22 |
+
+Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
+
+## Active source (Step 1)
+
+### Planet Labs / Geofox 3D Tiles
+
+- URL: `https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json`
+- Format: 3D Tiles 1.1, REPLACE refinement, `.glb` content
+- HTTP: 200, `Access-Control-Allow-Origin: *`
+- Tile count at inspection: 5335
+- Alignment: load with `TilesRenderer`, then reorient to the site anchor so the temple core sits near the scene origin, right-side-up in Three.js Y-up
+
+## Planned local sources
+
+Place files under `assets/` using the paths in `assets/manifest.json`. Git ignores the binaries and keeps the manifest plus folder placeholders.
+
+### 1. Planet 0.7 m DSM and COPC
+
+- DSM: `https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif`
+- STAC notes: Cloud Optimized GeoTIFF, EPSG:32648, pixel size 0.7 m, shape 8675 × 36244, height statistics min 2.095 m / max 96.446 m / mean 26.839 m
+- Pipeline:
+  1. Download the COG into `assets/planet/`
+  2. Clip to the moat / complex working extent
+  3. Derive a point cloud or height mesh if a later step needs it
+  4. Write COPC to `assets/planet/angkor-wat-dsm.copc.laz`
+- No public COPC object was listed next to the live 3D Tiles when this scaffold was written. Treat COPC as a local derivative, not a second live URL.
+
+### 2. OpenStreetMap
+
+- Use OSM for footprints, the moat (`relation 10930344`, `way 160675481`), western causeway (`relation 14549385`), and enclosure walls
+- License: ODbL, © OpenStreetMap contributors
+- Reproject WGS84 geometries into the local scene frame with `wgs84ToScene()`
+- Step 2 (footprint and 5-tower silhouette) should consume this extract rather than tracing the photogrammetry by eye
+
+### 3. Open Heritage 3D western causeway LiDAR
+
+- Project: [vngf-1h12](https://openheritage3d.org/project.php?id=vngf-1h12)
+- DOI: `10.26301/vngf-1h12`
+- Collectors: University of California Berkeley, Sophia University of Tokyo
+- Device: Cyrax 2500 terrestrial LiDAR, March 2004
+- License: CC BY-NC-SA
+- Reuse score published by Open Heritage 3D: **B — high-quality model without georeferencing**
+- Alignment rule: register the scan to the live tileset / OSM causeway using explicit control points. Do not assume the file origin is WGS84.
+
+### 4. EFEO drawings
+
+- École française d'Extrême-Orient plates are the architectural authority for profiles, mouldings, and restoration drawings
+- Store scans in `assets/efeo/` with a sidecar noting plate number, publication, and scale if the sheet publishes one
+- If a drawing has no metric scale, use it for proportion only and say so
+
+### 5. Poly Haven / ambientCG PBR sandstone
+
+- Use CC0 sandstone and laterite sets for the modular Khmer kit
+- Record asset name, URL, and resolution in the manifest
+- Keep texture scale in metres once a sourced module dimension exists
+
+### 6. Freesound spatial audio
+
+- Ingest only clips whose license allows the reconstruction's intended use
+- Store per-file attribution in `assets/audio/`
+- Place emitters with the same local scene frame as the visual landmarks
+
+## Alignment checklist for later steps
+
+1. Convert every incoming dataset to the site-anchor scene frame before combining it with the live tiles.
+2. Prefer published coordinates and OSM geometry over visual guesses.
+3. Keep LiDAR, drawings, and photogrammetry as separate layers until a registration residual is measured.
+4. Update `assets/manifest.json` when a planned source becomes local.
+5. Carry license and attribution text into the Credits panel when a source becomes active.
+
+## Phase 1 sequence
+
+1. Geospatial foundation — live 3D Tiles, coordinate registry, HUD, Living Courtyard (this step)
+2. Footprint and 5-tower silhouette
+3. High-detail baluster window / gallery benchmark
+4. Reusable Khmer architectural kit
+5. Full complex scale
+6. Lighting, atmosphere, movement, sound
+7. Continuous zoom

@@ -1,0 +1,55 @@
+import {
+  AmbientLight,
+  Color,
+  DirectionalLight,
+  FogExp2,
+  HemisphereLight,
+  Scene,
+} from "three";
+
+export const SKY_COLOR = 0xb9c6c4;
+export const FOG_DENSITY = 0.000085;
+
+export interface SceneLights {
+  sun: DirectionalLight;
+  courtyardBacklight: DirectionalLight;
+}
+
+export function applyAtmosphere(scene: Scene): void {
+  scene.background = new Color(SKY_COLOR);
+  scene.fog = new FogExp2(SKY_COLOR, FOG_DENSITY);
+}
+
+export function addSceneLights(scene: Scene): SceneLights {
+  const hemisphere = new HemisphereLight(0xe7f0ea, 0x6d5a43, 0.72);
+  hemisphere.position.set(0, 1, 0);
+  scene.add(hemisphere);
+
+  const ambient = new AmbientLight(0xf2eadc, 0.22);
+  scene.add(ambient);
+
+  const sun = new DirectionalLight(0xfff1d6, 1.85);
+  sun.position.set(-420, 680, 260);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 80;
+  sun.shadow.camera.left = -18;
+  sun.shadow.camera.right = 18;
+  sun.shadow.camera.top = 18;
+  sun.shadow.camera.bottom = -18;
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  const fill = new DirectionalLight(0xd5e4ef, 0.38);
+  fill.position.set(380, 220, -300);
+  scene.add(fill);
+
+  const courtyardBacklight = new DirectionalLight(0xffd7a1, 1.15);
+  courtyardBacklight.position.set(8, 10, -12);
+  scene.add(courtyardBacklight);
+  scene.add(courtyardBacklight.target);
+
+  return { sun, courtyardBacklight };
+}
