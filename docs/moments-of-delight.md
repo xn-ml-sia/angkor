@@ -11,6 +11,12 @@ Phase 1 keeps the Planet / Geofox 3D Tiles foundation geospatially honest, then 
 
 Discover it from the HUD **Living Courtyard** preset. Hold **Shift** and drag, or enable **Gust / Tug**, to stir the patch without fighting OrbitControls.
 
+## Step 2 — Reflection ponds
+
+- Mirror-like northern and southern reflection ponds that catch the 5-tower silhouette from the western approach
+- Subtle animated shimmer on the ponds and western moat water plane
+- Discover it from the HUD **Reflection Pond** preset
+
 ## Later Phase 1 moments
 
 These are planned, not yet built:

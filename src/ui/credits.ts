@@ -2,7 +2,7 @@ export const CREDITS_HTML = `
   <div class="credits-panel" role="dialog" aria-modal="true" aria-labelledby="credits-title">
     <header class="credits-header">
       <div>
-        <p class="eyebrow">Phase 1 · Geospatial Foundation</p>
+        <p class="eyebrow">Phase 1 · Step 2 · Footprint &amp; 5-Tower Silhouette</p>
         <h2 id="credits-title">Credits &amp; Data Sources</h2>
       </div>
       <button type="button" class="icon-button" data-credits-close aria-label="Close credits">Close</button>
@@ -27,7 +27,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>OpenStreetMap contributors</strong>
-          — WGS84 landmark anchors for the central sanctuary, western causeway, west gate, and moat perimeter (ODbL).
+          — WGS84 landmark anchors plus footprint rings for the outer enclosure, western gopura and causeway, libraries, reflection ponds, Preah Poan, cruciform terrace, and the three gallery relations 1535019 / 12094941 / 1648455 (ODbL).
         </li>
       </ul>
     </section>
@@ -43,7 +43,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>OpenStreetMap</strong>
-          — building footprints, moat, causeways, and enclosure walls for later alignment.
+          — remaining building footprints and later enclosure detail beyond the Step 2 silhouette rings.
         </li>
         <li>
           <strong>Open Heritage 3D</strong>
@@ -53,7 +53,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>EFEO drawings</strong>
-          — École française d'Extrême-Orient architectural plates for Khmer profiles and restoration reference.
+          — École française d'Extrême-Orient architectural plates for Khmer profiles and restoration reference. Step 2 uses published EFEO / Groslier enclosure sizes (187 × 215 m, 100 × 115 m, 60 m Bakan, 65 m central tower) only as proportion checks against the OSM rings.
         </li>
         <li>
           <strong>Poly Haven / ambientCG</strong>

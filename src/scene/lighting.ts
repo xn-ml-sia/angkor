@@ -32,13 +32,13 @@ export function addSceneLights(scene: Scene): SceneLights {
   sun.position.set(-420, 680, 260);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 80;
-  sun.shadow.camera.left = -18;
-  sun.shadow.camera.right = 18;
-  sun.shadow.camera.top = 18;
-  sun.shadow.camera.bottom = -18;
-  sun.shadow.bias = -0.0008;
+  sun.shadow.camera.near = 20;
+  sun.shadow.camera.far = 900;
+  sun.shadow.camera.left = -260;
+  sun.shadow.camera.right = 260;
+  sun.shadow.camera.top = 260;
+  sun.shadow.camera.bottom = -260;
+  sun.shadow.bias = -0.00035;
   scene.add(sun);
   scene.add(sun.target);
 

@@ -129,9 +129,10 @@ export function createLivingCourtyard(): LivingCourtyard {
     snapToTerrain: (terrainRoot) => {
       const raycaster = new Raycaster();
       const start = origin.clone();
-      start.y = 180;
+      start.y = 420;
+      terrainRoot.updateMatrixWorld(true);
       raycaster.set(start, new Vector3(0, -1, 0));
-      raycaster.far = 260;
+      raycaster.far = 700;
       const hits = raycaster.intersectObject(terrainRoot, true);
       if (hits.length === 0) {
         return false;
