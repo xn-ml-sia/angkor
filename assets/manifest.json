@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "site": {
+    "name": "Angkor Wat",
+    "anchorWgs84": {
+      "latDeg": 13.4125,
+      "lonDeg": 103.867,
+      "heightM": 0
+    },
+    "localFrame": "Three.js Y-up after reorientation: +X west, +Y up, +Z north"
+  },
+  "live": [
+    {
+      "id": "planet-geofox-3dtiles",
+      "status": "active",
+      "title": "Planet Labs / Geofox Angkor Wat 3D Tiles",
+      "url": "https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json",
+      "format": "3D Tiles 1.1 / GLB",
+      "crsNotes": "Local ENU box with root.transform to WGS84 ECEF"
+    }
+  ],
+  "planned": [
+    {
+      "id": "planet-dsm-07m",
+      "status": "planned",
+      "title": "Planet 0.7 m DSM",
+      "url": "https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif",
+      "format": "Cloud Optimized GeoTIFF",
+      "crs": "EPSG:32648",
+      "localPath": "assets/planet/angkor-wat-dsm.tif"
+    },
+    {
+      "id": "planet-copc",
+      "status": "planned",
+      "title": "Planet DSM-derived COPC",
+      "notes": "Convert the 0.7 m DSM or derived point cloud to COPC for local streaming. No public COPC URL was published alongside the live 3D Tiles at inspection time.",
+      "localPath": "assets/planet/angkor-wat-dsm.copc.laz"
+    },
+    {
+      "id": "osm-footprints",
+      "status": "planned",
+      "title": "OpenStreetMap Angkor Wat extract",
+      "license": "ODbL",
+      "localPath": "assets/osm/angkor-wat.osm"
+    },
+    {
+      "id": "openheritage-vngf-1h12",
+      "status": "planned",
+      "title": "Open Heritage 3D western causeway LiDAR",
+      "url": "https://openheritage3d.org/project.php?id=vngf-1h12",
+      "doi": "10.26301/vngf-1h12",
+      "license": "CC BY-NC-SA",
+      "notes": "Published model is not georeferenced; alignment must use surveyed control or the live tileset.",
+      "localPath": "assets/lidar/vngf-1h12/"
+    },
+    {
+      "id": "efeo-drawings",
+      "status": "planned",
+      "title": "EFEO architectural drawings",
+      "localPath": "assets/efeo/"
+    },
+    {
+      "id": "pbr-sandstone",
+      "status": "planned",
+      "title": "Poly Haven / ambientCG PBR sandstone",
+      "license": "CC0",
+      "localPath": "assets/pbr/"
+    },
+    {
+      "id": "freesound-spatial-audio",
+      "status": "planned",
+      "title": "Freesound spatial audio",
+      "notes": "Attribute each clip individually at ingest.",
+      "localPath": "assets/audio/"
+    }
+  ]
+}

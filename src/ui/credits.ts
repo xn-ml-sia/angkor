@@ -1,0 +1,109 @@
+export const CREDITS_HTML = `
+  <div class="credits-panel" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+    <header class="credits-header">
+      <div>
+        <p class="eyebrow">Phase 1 · Geospatial Foundation</p>
+        <h2 id="credits-title">Credits &amp; Data Sources</h2>
+      </div>
+      <button type="button" class="icon-button" data-credits-close aria-label="Close credits">Close</button>
+    </header>
+
+    <section>
+      <h3>Active in this step</h3>
+      <ul>
+        <li>
+          <strong>Planet Labs PBC / Geofox.ai 3D Tiles</strong>
+          — live photogrammetric mesh of Angkor Wat streamed from
+          <code>https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json</code>.
+          Derived from Planet SkySat stereo capture processed by Geofox.ai. Open SkySat data are published under CC-BY 4.0.
+        </li>
+        <li>
+          <strong>NASA AMMOS 3DTilesRendererJS</strong>
+          — <code>3d-tiles-renderer</code> for 3D Tiles streaming, LOD, and geospatial reorientation.
+        </li>
+        <li>
+          <strong>Three.js</strong>
+          — WebGL scene, cameras, lighting, and OrbitControls.
+        </li>
+        <li>
+          <strong>OpenStreetMap contributors</strong>
+          — WGS84 landmark anchors for the central sanctuary, western causeway, west gate, and moat perimeter (ODbL).
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h3>Planned Phase 1 sources</h3>
+      <ul>
+        <li>
+          <strong>Planet 0.7 m DSM &amp; COPC</strong>
+          — Cloud Optimized GeoTIFF DSM
+          <code>https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif</code>
+          (EPSG:32648, 0.7 m posting). COPC derivatives are reserved for the local asset pipeline.
+        </li>
+        <li>
+          <strong>OpenStreetMap</strong>
+          — building footprints, moat, causeways, and enclosure walls for later alignment.
+        </li>
+        <li>
+          <strong>Open Heritage 3D</strong>
+          — Angkor Wat Western Causeway terrestrial LiDAR, project
+          <a href="https://openheritage3d.org/project.php?id=vngf-1h12" target="_blank" rel="noreferrer">vngf-1h12</a>
+          (DOI 10.26301/vngf-1h12; UC Berkeley / Sophia University; CC BY-NC-SA). The published model is not georeferenced.
+        </li>
+        <li>
+          <strong>EFEO drawings</strong>
+          — École française d'Extrême-Orient architectural plates for Khmer profiles and restoration reference.
+        </li>
+        <li>
+          <strong>Poly Haven / ambientCG</strong>
+          — CC0 PBR sandstone and laterite materials for the modular Khmer kit.
+        </li>
+        <li>
+          <strong>Freesound</strong>
+          — spatial ambience and site recordings, attributed per clip at integration time.
+        </li>
+      </ul>
+    </section>
+  </div>
+`;
+
+export function mountCredits(root: HTMLElement): {
+  open: () => void;
+  close: () => void;
+  isOpen: () => boolean;
+} {
+  const overlay = document.createElement("div");
+  overlay.className = "credits-overlay";
+  overlay.hidden = true;
+  overlay.innerHTML = CREDITS_HTML;
+  root.append(overlay);
+
+  const close = () => {
+    overlay.hidden = true;
+  };
+  const open = () => {
+    overlay.hidden = false;
+  };
+
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) {
+      close();
+    }
+  });
+  overlay
+    .querySelector("[data-credits-close]")
+    ?.addEventListener("click", close);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !overlay.hidden) {
+      close();
+    }
+  });
+
+  return {
+    open,
+    close,
+    isOpen: () => !overlay.hidden,
+  };
+}

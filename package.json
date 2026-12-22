@@ -1,0 +1,27 @@
+{
+  "name": "angkor-wat-living-reconstruction",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Angkor Wat — A Living Virtual Reconstruction (Three.js hybrid digital twin)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xn-ml-sia/angkor.git"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "3d-tiles-renderer": "^0.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

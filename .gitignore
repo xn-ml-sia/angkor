@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+
+# Local geospatial / heritage assets are ingested out of band.
+assets/**
+!assets/manifest.json
+!assets/README.md
+!assets/**/.gitkeep
