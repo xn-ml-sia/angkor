@@ -55,8 +55,8 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   "western-causeway": {
     id: "western-causeway",
     label: "Western Causeway",
-    position: new Vector3(causeway.x + 48, 14, causeway.z + 3),
-    target: new Vector3(sanctuary.x, 32, sanctuary.z),
+    position: new Vector3(618.5, 7.8, causeway.z + 9.6),
+    target: new Vector3(587.2, 6.6, westGate.z + 0.15),
   },
   "reflection-pond": {
     id: "reflection-pond",
@@ -108,8 +108,8 @@ export function syncPresetElevations(groundY: number, waterY: number): void {
   CAMERA_PRESETS["moat-complex"].target.y = groundY + 24;
   CAMERA_PRESETS["central-sanctuary"].position.y = groundY + 58;
   CAMERA_PRESETS["central-sanctuary"].target.y = groundY + 32;
-  CAMERA_PRESETS["western-causeway"].position.y = groundY + 12;
-  CAMERA_PRESETS["western-causeway"].target.y = groundY + 32;
+  CAMERA_PRESETS["western-causeway"].position.y = groundY + 7.2;
+  CAMERA_PRESETS["western-causeway"].target.y = groundY + 6.1;
   CAMERA_PRESETS["reflection-pond"].position.y = waterY + 4.2;
   CAMERA_PRESETS["reflection-pond"].target.y = groundY + 18;
   const galleryFloor = groundY + 2.2;

@@ -1,6 +1,6 @@
 # Angkor Wat — A Living Virtual Reconstruction
 
-Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 3: Baluster Gallery Benchmark**.
+Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 4: Khmer Architectural Kit**.
 
 ## What this step includes
 
@@ -11,6 +11,7 @@ Interactive Three.js hybrid digital twin of Angkor Wat. This repository currentl
 - Redented 5-tower quincunx silhouette with weathered sandstone shading
 - Animated reflection-pond and moat water, plus Hybrid / 3D Tiles / Silhouette layer control
 - High-detail Khmer baluster window and 4-bay colonnaded gallery seated on the OSM western wing of the 3rd enclosure
+- Reusable GPU-instanced Khmer kit: gallery bays, baluster windows, gopura portal, naga balustrades, lion plinths, and PBR prasat towers
 - Procedural 1024 PBR sandstone, raking gallery sunlight, dust motes, and wind-bent incense
 - Camera presets, tileset telemetry, debug bounds, and a Credits & Data Sources panel
 - Shared wind field and a Living Courtyard vignette on the western causeway / temple forecourt

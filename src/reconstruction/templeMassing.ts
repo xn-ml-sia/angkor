@@ -30,7 +30,8 @@ import {
   ringToScene,
   wallBoxesFromPolyline,
 } from "./footprintGeometry";
-import { createPrasatTower } from "./prasatTower";
+import { createPrasatTower } from "../kit/prasatTower";
+import type { KitMaterials } from "../kit/materials";
 import { PUBLISHED_DIMENSIONS } from "./publishedDimensions";
 import type { SandstoneMaterials } from "./sandstoneMaterials";
 
@@ -84,7 +85,7 @@ function addLibrary(
 function addGopuraTowers(
   group: Group,
   polygon: typeof WEST_GOPURA,
-  materials: SandstoneMaterials,
+  materials: KitMaterials,
   y: number,
   count: number,
 ): void {
@@ -109,7 +110,10 @@ function addGopuraTowers(
   }
 }
 
-export function createTempleMassing(materials: SandstoneMaterials): TempleMassing {
+export function createTempleMassing(
+  materials: SandstoneMaterials,
+  kitMaterials: KitMaterials,
+): TempleMassing {
   const group = new Group();
   group.name = "temple-massing";
 
@@ -140,7 +144,7 @@ export function createTempleMassing(materials: SandstoneMaterials): TempleMassin
     0,
     WEST_GOPURA.name,
   );
-  addGopuraTowers(group, WEST_GOPURA, materials, 11.5, 3);
+  addGopuraTowers(group, WEST_GOPURA, kitMaterials, 11.5, 3);
 
   for (const gate of [NORTH_GOPURA, SOUTH_GOPURA, EAST_GOPURA]) {
     addExtruded(
@@ -279,7 +283,7 @@ export function createTempleMassing(materials: SandstoneMaterials): TempleMassin
     name: "central-prasat",
       heightM: centralTowerHeight,
     baseHalfM: 8.1,
-    materials,
+    materials: kitMaterials,
   });
   central.position.set(sanctuary.x, bakanH, sanctuary.z);
   towers.add(central);
@@ -292,7 +296,7 @@ export function createTempleMassing(materials: SandstoneMaterials): TempleMassin
       name: `${name}-prasat`,
       heightM: cornerHeight,
       baseHalfM: cornerHalf,
-      materials,
+      materials: kitMaterials,
     });
     tower.position.set(position.x, bakanH, position.z);
     towers.add(tower);

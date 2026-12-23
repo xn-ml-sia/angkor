@@ -33,7 +33,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
   root.innerHTML = `
     <div class="hud">
       <header class="hud-title">
-        <p class="eyebrow">Phase 1 · Step 3 · Baluster Gallery Benchmark</p>
+        <p class="eyebrow">Phase 1 · Step 4 · Khmer Architectural Kit</p>
         <h1>Angkor Wat — A Living Virtual Reconstruction</h1>
       </header>
 
