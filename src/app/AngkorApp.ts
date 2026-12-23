@@ -173,7 +173,10 @@ export class AngkorApp {
       },
     });
     this.labels = mountTempleLabels(hudRoot);
-    mountTempleDrawer(hudRoot, (temple) => this.flyToTemple(temple));
+    mountTempleDrawer(hudRoot, (temple) => {
+      this.labels.setSelected(temple.id);
+      this.flyToTemple(temple);
+    });
     this.labels.root.addEventListener("click", (event) => {
       const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
         "[data-temple-id]",
@@ -181,7 +184,10 @@ export class AngkorApp {
       const id = button?.dataset.templeId;
       if (!id) return;
       const temple = this.park.findTemple(id)?.temple;
-      if (temple) this.flyToTemple(temple);
+      if (temple) {
+        this.labels.setSelected(temple.id);
+        this.flyToTemple(temple);
+      }
     });
 
     this.setLayerMode("lowpoly");
@@ -330,6 +336,7 @@ export class AngkorApp {
     const preset = CAMERA_PRESETS[id];
     this.activePreset = id;
     this.holdCamera = false;
+    this.labels.setSelected(null);
     this.hud.setActivePreset(id);
     if (id === "living-courtyard") {
       this.gustMode = true;

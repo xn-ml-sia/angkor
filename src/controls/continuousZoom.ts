@@ -52,7 +52,15 @@ export function applyContinuousZoom(
   }
 
   const labelOpacity =
-    altitudeM > 2200 ? 1 : altitudeM > 700 ? (altitudeM - 700) / 1500 : altitudeM < 90 ? 0 : 0.15;
+    altitudeM > 2200
+      ? 1
+      : altitudeM > 700
+        ? (altitudeM - 700) / 1500
+        : altitudeM >= 180
+          ? 0.15
+          : altitudeM > 130
+            ? 0.15 * ((altitudeM - 130) / 50)
+            : 0;
 
   return { altitudeM, macro, labelOpacity };
 }
