@@ -30,6 +30,8 @@ npm run build
 npm run preview
 ```
 
+The production bundle uses relative asset paths (`base: './'`). Pushes to `main` deploy a live preview to GitHub Pages at https://xn-ml-sia.github.io/angkor/.
+
 ## Data
 
 The viewport streams:

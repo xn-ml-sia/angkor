@@ -60,6 +60,13 @@ body,
   pointer-events: auto;
 }
 
+.hud-title,
+.hud-presets,
+.hud-telemetry,
+.temple-drawer {
+  z-index: 3;
+}
+
 .hud-title {
   position: absolute;
   top: 22px;
@@ -366,6 +373,8 @@ body,
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  z-index: 1;
+  transition: opacity 180ms ease;
 }
 
 .temple-label {
@@ -382,6 +391,17 @@ body,
   font-size: 11px;
   white-space: nowrap;
   cursor: pointer;
+  transition: opacity 180ms ease;
+}
+
+.temple-label.is-selected,
+.temple-label.is-hover {
+  border: 1px solid rgba(215, 178, 122, 0.55);
+}
+
+.temple-labels.is-closeup .temple-label:not(.is-selected):not(.is-hover) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .temple-label.is-featured {
