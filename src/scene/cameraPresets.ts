@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { landmarkScenePosition, moatSceneBounds } from "../geo/coordinates";
 import { NORTH_REFLECTION_POND } from "../geo/footprints";
 import { ringToScene } from "../reconstruction/footprintGeometry";
+import { galleryBenchmarkOrigin } from "../reconstruction/galleryBenchmark";
 
 export type CameraPresetId =
   | "overview"
@@ -9,7 +10,9 @@ export type CameraPresetId =
   | "central-sanctuary"
   | "western-causeway"
   | "reflection-pond"
-  | "living-courtyard";
+  | "living-courtyard"
+  | "baluster-gallery"
+  | "baluster-detail";
 
 export interface CameraPreset {
   id: CameraPresetId;
@@ -28,6 +31,7 @@ const pondCenter = northPond
   .reduce((sum, point) => sum.add(point), new Vector3())
   .multiplyScalar(1 / northPond.length);
 const pondWest = Math.max(...northPond.map((point) => point.x));
+const galleryOrigin = galleryBenchmarkOrigin();
 
 export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   overview: {
@@ -66,6 +70,34 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
     position: new Vector3(courtyard.x + 7.4, 27.6, courtyard.z + 8.8),
     target: new Vector3(courtyard.x, 25.1, courtyard.z),
   },
+  "baluster-gallery": {
+    id: "baluster-gallery",
+    label: "Baluster Gallery",
+    position: new Vector3(
+      galleryOrigin.x - 0.12,
+      galleryOrigin.y + 1.52,
+      galleryOrigin.z - 4.45,
+    ),
+    target: new Vector3(
+      galleryOrigin.x + 0.7,
+      galleryOrigin.y + 2.2,
+      galleryOrigin.z + 2.55,
+    ),
+  },
+  "baluster-detail": {
+    id: "baluster-detail",
+    label: "Baluster Detail",
+    position: new Vector3(
+      galleryOrigin.x - 0.62,
+      galleryOrigin.y + 1.5,
+      galleryOrigin.z - 3.08,
+    ),
+    target: new Vector3(
+      galleryOrigin.x + 1.24,
+      galleryOrigin.y + 1.46,
+      galleryOrigin.z - 1.55,
+    ),
+  },
 };
 
 export const CAMERA_PRESET_LIST = Object.values(CAMERA_PRESETS);
@@ -80,4 +112,9 @@ export function syncPresetElevations(groundY: number, waterY: number): void {
   CAMERA_PRESETS["western-causeway"].target.y = groundY + 32;
   CAMERA_PRESETS["reflection-pond"].position.y = waterY + 4.2;
   CAMERA_PRESETS["reflection-pond"].target.y = groundY + 18;
+  const galleryFloor = groundY + 2.2;
+  CAMERA_PRESETS["baluster-gallery"].position.y = galleryFloor + 1.52;
+  CAMERA_PRESETS["baluster-gallery"].target.y = galleryFloor + 2.2;
+  CAMERA_PRESETS["baluster-detail"].position.y = galleryFloor + 1.5;
+  CAMERA_PRESETS["baluster-detail"].target.y = galleryFloor + 1.46;
 }

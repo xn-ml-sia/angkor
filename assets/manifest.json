@@ -41,7 +41,7 @@
       "status": "active",
       "title": "OpenStreetMap Angkor Wat extract",
       "license": "ODbL",
-      "notes": "Step 2 embeds retrieved WGS84 rings in src/geo/footprints.ts. A local .osm dump remains optional.",
+      "notes": "Step 2 embeds retrieved WGS84 rings in src/geo/footprints.ts. Step 3 seats the baluster gallery on the western wing of relation 1535019. A local .osm dump remains optional.",
       "localPath": "assets/osm/angkor-wat.osm"
     },
     {
@@ -65,6 +65,7 @@
       "status": "planned",
       "title": "Poly Haven / ambientCG PBR sandstone",
       "license": "CC0",
+      "notes": "Step 3 uses original procedural 1024 PBR sandstone maps. CC0 library sets remain planned for the modular kit.",
       "localPath": "assets/pbr/"
     },
     {

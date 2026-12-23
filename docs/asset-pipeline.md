@@ -14,6 +14,15 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 
 Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
 
+## Active sources (Step 3)
+
+### Baluster gallery benchmark
+
+- Seated on the western wing of OSM relation `1535019`, the gallery of bas-reliefs
+- Enclosure numbering follows Glaize: galleries are counted from the centre, so this outer bas-relief gallery is the 3rd enclosure
+- Horizontal placement uses the OSM ring; corridor width 2.45 m and relief height c. 2.40 m are published proportion checks
+- Sandstone maps are original procedural 1024 PBR textures authored for this step
+
 ## Active sources (Step 2)
 
 ### OpenStreetMap footprints
@@ -95,7 +104,7 @@ Place files under `assets/` using the paths in `assets/manifest.json`. Git ignor
 
 1. Geospatial foundation — live 3D Tiles, coordinate registry, HUD, Living Courtyard
 2. Footprint and 5-tower silhouette (this step)
-3. High-detail baluster window / gallery benchmark
+3. High-detail baluster window / gallery benchmark (this step)
 4. Reusable Khmer architectural kit
 5. Full complex scale
 6. Lighting, atmosphere, movement, sound

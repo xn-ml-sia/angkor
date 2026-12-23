@@ -34,6 +34,14 @@ export const PUBLISHED_DIMENSIONS = {
     source:
       "Phase 1 Step 2 brief: four corner towers about 42–45 m; midpoint used for the silhouette",
   },
+  thirdEnclosureGalleryM: {
+    lengthM: 215,
+    widthM: 187,
+    corridorWidthM: 2.45,
+    reliefHeightM: 2.4,
+    source:
+      "Glaize / EFEO summaries: 3rd enclosure counted from the centre is the gallery of bas-reliefs, 187 m by 215 m, with a 2.45 m vaulted passageway; Roveda 1999 relief height c. 2.40 m",
+  },
   osmGalleryHeightsM: {
     outer: 8,
     middle: 11,
