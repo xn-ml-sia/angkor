@@ -13,7 +13,13 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createLivingCourtyard, type LivingCourtyard } from "../living/livingCourtyard";
 import { WindField } from "../living/windField";
 import {
+  createReconstructionLayer,
+  type ReconstructionLayer,
+  type ReconstructionLayerMode,
+} from "../reconstruction/reconstructionLayer";
+import {
   CAMERA_PRESETS,
+  syncPresetElevations,
   type CameraPresetId,
 } from "../scene/cameraPresets";
 import { addSceneLights, applyAtmosphere } from "../scene/lighting";
@@ -40,6 +46,7 @@ export class AngkorApp {
   private readonly hud: HudHandles;
   private readonly wind = new WindField();
   private readonly courtyard: LivingCourtyard;
+  private readonly reconstruction: ReconstructionLayer;
   private readonly lights: ReturnType<typeof addSceneLights>;
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
@@ -50,6 +57,7 @@ export class AngkorApp {
   private lastTime = 0;
   private firstTilesReady = false;
   private courtyardSnapped = false;
+  private reconstructionSnapped = false;
   private lastSnapLoadedTiles = 0;
   private gustMode = false;
   private pointerDown = false;
@@ -78,7 +86,7 @@ export class AngkorApp {
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.maxPolarAngle = Math.PI * 0.58;
     this.controls.minDistance = 2.5;
     this.controls.maxDistance = 12000;
     this.controls.screenSpacePanning = false;
@@ -89,7 +97,9 @@ export class AngkorApp {
 
     this.courtyard = createLivingCourtyard();
     this.scene.add(this.courtyard.group);
-    this.aimCourtyardLights();
+    this.reconstruction = createReconstructionLayer();
+    this.scene.add(this.reconstruction.group);
+    this.aimTempleLights();
 
     this.hud = mountHud(hudRoot, {
       onPreset: (id) => this.applyPreset(id, true),
@@ -98,7 +108,9 @@ export class AngkorApp {
         this.gustMode = enabled;
       },
       onReverseWind: () => this.wind.reverse(),
+      onLayerMode: (mode) => this.setLayerMode(mode),
     });
+    this.hud.setLayerMode("hybrid");
 
     this.applyPreset("overview", false);
     this.resize();
@@ -133,6 +145,7 @@ export class AngkorApp {
     this.controls.update();
     this.wind.update(dt);
     this.courtyard.update(dt, this.wind);
+    this.reconstruction.update(time / 1000);
     this.tileset.update(this.camera, this.renderer);
     this.renderer.render(this.scene, this.camera);
 
@@ -140,9 +153,8 @@ export class AngkorApp {
     this.hud.setTelemetry(telemetry, this.camera.position.y);
 
     if (
-      telemetry.loadedTiles > 0 &&
-      telemetry.loadedTiles !== this.lastSnapLoadedTiles &&
-      telemetry.downloadingTiles === 0
+      telemetry.loadedTiles > 4 &&
+      telemetry.loadedTiles !== this.lastSnapLoadedTiles
     ) {
       const snapped = this.courtyard.snapToTerrain(this.tileset.tiles.group);
       if (snapped) {
@@ -150,8 +162,26 @@ export class AngkorApp {
         this.courtyardSnapped = true;
         this.lastSnapLoadedTiles = telemetry.loadedTiles;
         this.syncCourtyardPreset(firstSnap);
-        this.aimCourtyardLights();
         this.groundPlane.constant = -this.courtyard.origin.y;
+      }
+
+      const reconstructionSnapped = this.reconstruction.snapToTerrain(
+        this.tileset.tiles.group,
+      );
+      if (reconstructionSnapped) {
+        const firstReconstructionSnap = !this.reconstructionSnapped;
+        this.reconstructionSnapped = true;
+        this.lastSnapLoadedTiles = telemetry.loadedTiles;
+        syncPresetElevations(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.syncActivePresetElevation(firstReconstructionSnap);
+        if (this.activePreset === "living-courtyard") {
+          this.aimCourtyardLights();
+        } else {
+          this.aimTempleLights();
+        }
       }
     }
 
@@ -172,6 +202,9 @@ export class AngkorApp {
     if (id === "living-courtyard") {
       this.gustMode = true;
       this.hud.setGustMode(true);
+      this.aimCourtyardLights();
+    } else {
+      this.aimTempleLights();
     }
 
     if (!animate) {
@@ -225,6 +258,44 @@ export class AngkorApp {
       this.camera.position.copy(preset.position);
       this.controls.target.copy(preset.target);
     }
+  }
+
+  private setLayerMode(mode: ReconstructionLayerMode): void {
+    this.reconstruction.setMode(mode, this.tileset.tiles.group);
+    this.hud.setLayerMode(mode);
+  }
+
+  private syncActivePresetElevation(applyCamera: boolean): void {
+    if (this.activePreset === "living-courtyard") {
+      this.syncCourtyardPreset(applyCamera);
+      return;
+    }
+    const preset = CAMERA_PRESETS[this.activePreset];
+    if (applyCamera && !this.tween) {
+      this.camera.position.copy(preset.position);
+      this.controls.target.copy(preset.target);
+    }
+  }
+
+  private aimTempleLights(): void {
+    const sanctuary = CAMERA_PRESETS["central-sanctuary"].target;
+    const ground = this.reconstruction.groundY;
+    this.lights.sun.target.position.set(sanctuary.x, ground, sanctuary.z);
+    this.lights.sun.position.set(
+      sanctuary.x - 180,
+      ground + 260,
+      sanctuary.z + 140,
+    );
+    this.lights.courtyardBacklight.target.position.set(
+      sanctuary.x,
+      ground + 20,
+      sanctuary.z,
+    );
+    this.lights.courtyardBacklight.position.set(
+      sanctuary.x + 90,
+      ground + 48,
+      sanctuary.z - 70,
+    );
   }
 
   private aimCourtyardLights(): void {
@@ -331,10 +402,15 @@ export class AngkorApp {
         firstTilesReady: this.firstTilesReady,
         courtyard: this.courtyard.origin.toArray(),
         courtyardSnapped: this.courtyardSnapped,
+        reconstructionSnapped: this.reconstructionSnapped,
+        groundY: this.reconstruction.groundY,
+        waterY: this.reconstruction.waterY,
+        layerMode: this.reconstruction.getMode(),
         windReversed: this.wind.reversed,
         gustCount: this.wind.getGustCount(),
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
+      setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),
       reverseWind: () => this.wind.reverse(),
     };
     (window as Window & { __ANGKOR__?: typeof debugApi }).__ANGKOR__ = debugApi;

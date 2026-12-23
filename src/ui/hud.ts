@@ -2,6 +2,7 @@ import {
   CAMERA_PRESET_LIST,
   type CameraPresetId,
 } from "../scene/cameraPresets";
+import type { ReconstructionLayerMode } from "../reconstruction/reconstructionLayer";
 import type { TilesetTelemetry } from "../tiles/createTileset";
 import { mountCredits } from "./credits";
 
@@ -11,6 +12,7 @@ export interface HudHandles {
   setDebugEnabled: (enabled: boolean) => void;
   setStatus: (message: string) => void;
   setGustMode: (enabled: boolean) => void;
+  setLayerMode: (mode: ReconstructionLayerMode) => void;
 }
 
 export interface HudCallbacks {
@@ -18,13 +20,20 @@ export interface HudCallbacks {
   onDebugToggle: (enabled: boolean) => void;
   onGustToggle: (enabled: boolean) => void;
   onReverseWind: () => void;
+  onLayerMode: (mode: ReconstructionLayerMode) => void;
 }
+
+const LAYER_MODES: Array<{ id: ReconstructionLayerMode; label: string }> = [
+  { id: "hybrid", label: "Hybrid" },
+  { id: "tiles", label: "3D Tiles" },
+  { id: "silhouette", label: "Silhouette" },
+];
 
 export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles {
   root.innerHTML = `
     <div class="hud">
       <header class="hud-title">
-        <p class="eyebrow">Phase 1 · Step 1 · Geospatial Foundation</p>
+        <p class="eyebrow">Phase 1 · Step 2 · Footprint &amp; 5-Tower Silhouette</p>
         <h1>Angkor Wat — A Living Virtual Reconstruction</h1>
       </header>
 
@@ -43,6 +52,13 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
           <div><dt>Downloading</dt><dd data-downloading>0</dd></div>
           <div><dt>Camera altitude</dt><dd data-altitude>—</dd></div>
         </dl>
+        <p class="hud-layer-label">Reconstruction Layer</p>
+        <div class="hud-layers" role="group" aria-label="Reconstruction Layer">
+          ${LAYER_MODES.map(
+            (mode) =>
+              `<button type="button" data-layer="${mode.id}">${mode.label}</button>`,
+          ).join("")}
+        </div>
         <label class="debug-toggle">
           <input type="checkbox" data-debug />
           Tile bounds / debug
@@ -71,6 +87,13 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     button.addEventListener("click", () => {
       const id = button.dataset.preset as CameraPresetId;
       callbacks.onPreset(id);
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>("[data-layer]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.layer as ReconstructionLayerMode;
+      callbacks.onLayerMode(mode);
     });
   });
 
@@ -109,6 +132,11 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     },
     setGustMode: (enabled) => {
       if (gustInput) gustInput.checked = enabled;
+    },
+    setLayerMode: (mode) => {
+      root.querySelectorAll<HTMLButtonElement>("[data-layer]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.layer === mode);
+      });
     },
   };
 }

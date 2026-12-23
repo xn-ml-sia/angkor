@@ -14,6 +14,15 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 
 Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
 
+## Active sources (Step 2)
+
+### OpenStreetMap footprints
+
+- Gallery relations `1535019`, `12094941`, and `1648455`
+- Western causeway relation `14549385`, west gate way `1092292990`, libraries, reflection ponds, Preah Poan, Terrace of Honor, outer enclosure walls, and site outline
+- Rings live in `src/geo/footprints.ts` as WGS84 and are projected with `wgs84ToScene()`
+- License: ODbL, © OpenStreetMap contributors
+
 ## Active source (Step 1)
 
 ### Planet Labs / Geofox 3D Tiles
@@ -44,7 +53,7 @@ Place files under `assets/` using the paths in `assets/manifest.json`. Git ignor
 - Use OSM for footprints, the moat (`relation 10930344`, `way 160675481`), western causeway (`relation 14549385`), and enclosure walls
 - License: ODbL, © OpenStreetMap contributors
 - Reproject WGS84 geometries into the local scene frame with `wgs84ToScene()`
-- Step 2 (footprint and 5-tower silhouette) should consume this extract rather than tracing the photogrammetry by eye
+- Step 2 consumes the retrieved OSM rings in `src/geo/footprints.ts` rather than tracing the photogrammetry by eye
 
 ### 3. Open Heritage 3D western causeway LiDAR
 
@@ -84,8 +93,8 @@ Place files under `assets/` using the paths in `assets/manifest.json`. Git ignor
 
 ## Phase 1 sequence
 
-1. Geospatial foundation — live 3D Tiles, coordinate registry, HUD, Living Courtyard (this step)
-2. Footprint and 5-tower silhouette
+1. Geospatial foundation — live 3D Tiles, coordinate registry, HUD, Living Courtyard
+2. Footprint and 5-tower silhouette (this step)
 3. High-detail baluster window / gallery benchmark
 4. Reusable Khmer architectural kit
 5. Full complex scale

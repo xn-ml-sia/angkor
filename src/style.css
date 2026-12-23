@@ -93,6 +93,7 @@ body,
 }
 
 .hud-presets button,
+.hud-layers button,
 .credits-open,
 .icon-button {
   appearance: none;
@@ -109,6 +110,8 @@ body,
 
 .hud-presets button.is-active,
 .hud-presets button:hover,
+.hud-layers button.is-active,
+.hud-layers button:hover,
 .credits-open:hover,
 .icon-button:hover {
   border-color: rgba(215, 178, 122, 0.7);
@@ -163,6 +166,25 @@ body,
   margin: 12px 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+.hud-layer-label {
+  margin: 12px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hud-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-layers button {
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .hud-hint {

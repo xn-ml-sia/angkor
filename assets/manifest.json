@@ -38,9 +38,10 @@
     },
     {
       "id": "osm-footprints",
-      "status": "planned",
+      "status": "active",
       "title": "OpenStreetMap Angkor Wat extract",
       "license": "ODbL",
+      "notes": "Step 2 embeds retrieved WGS84 rings in src/geo/footprints.ts. A local .osm dump remains optional.",
       "localPath": "assets/osm/angkor-wat.osm"
     },
     {
