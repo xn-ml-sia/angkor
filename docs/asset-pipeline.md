@@ -14,6 +14,12 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 
 Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
 
+## Active sources (Step 7)
+
+- Continuous zoom spans a park-scale low-poly atlas and the existing Angkor Wat reconstruction
+- `src/data/angkorTemples.ts` stores 104 OSM-verified named temples and monuments; every coordinate is projected with the same WGS84 → ENU → scene transform as Angkor Wat
+- Baray rings, Angkor Thom wall bounds, Siem Reap River, and hill anchors live in `src/data/parkFeatures.ts`
+
 ## Active sources (Step 6)
 
 - Default presentation is a stylized low-poly diorama; Hybrid and 3D Tiles remain available from the HUD

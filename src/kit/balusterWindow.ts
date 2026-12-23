@@ -49,8 +49,8 @@ export function createBalusterWindowPrototype(
   const count = options.balusterCount ?? 7;
   const openingH = options.openingHeightM ?? DEFAULT_OPENING_H;
   const openingHalfZ = options.openingHalfZM ?? DEFAULT_OPENING_HALF_Z;
-  const radial = options.radialSegments ?? 22;
-  const colonnetteSegments = Math.max(8, Math.round(radial * 0.55));
+  const radial = options.radialSegments ?? 4;
+  const colonnetteSegments = 4;
   const recess = 0.22;
   const jamb = 0.16;
 

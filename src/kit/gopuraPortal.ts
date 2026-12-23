@@ -31,7 +31,7 @@ function colonnette(x: number, z: number, height: number): GeometryPart {
         new Vector2(0.11, height - 0.08),
         new Vector2(0.08, height),
       ],
-      12,
+      5,
     ),
     position: new Vector3(x, 0.42, z),
   };
@@ -118,7 +118,7 @@ export function createGopuraPortalPrototype(): GopuraPortalPrototype {
   const crownY = pedimentBase + 1.92;
   ashlar.push(translatePart(boxGeometry(0.72, 0.28, 0.72), 0.28, crownY, 0));
   carved.push({
-    geometry: latheGeometry(lotusCollarProfile(0.42, 0.28), 14),
+    geometry: latheGeometry(lotusCollarProfile(0.42, 0.28), 5),
     position: new Vector3(0.28, crownY + 0.12, 0),
   });
   carved.push({
@@ -131,7 +131,7 @@ export function createGopuraPortalPrototype(): GopuraPortalPrototype {
         new Vector2(0.08, 0.68),
         new Vector2(0.03, 0.82),
       ],
-      14,
+      5,
     ),
     position: new Vector3(0.28, crownY + 0.28, 0),
   });

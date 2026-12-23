@@ -24,10 +24,20 @@ body,
   background: #d7a56a;
 }
 
+#app {
+  position: relative;
+}
+
 #viewport {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+#hud-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .hud {
@@ -42,6 +52,8 @@ body,
 .hud-telemetry,
 .credits-overlay,
 .credits-panel,
+.temple-drawer,
+.temple-labels,
 .hud button,
 .hud label,
 .hud input {
@@ -256,6 +268,125 @@ body,
 .credits-panel code {
   font-size: 12px;
   word-break: break-all;
+}
+
+.temple-drawer {
+  position: absolute;
+  left: 24px;
+  top: 148px;
+  width: min(280px, calc(100vw - 48px));
+  z-index: 4;
+}
+
+.temple-drawer-toggle,
+.temple-item {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+}
+
+.temple-drawer-toggle {
+  width: 100%;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.temple-drawer-body {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  max-height: min(52vh, 520px);
+  display: grid;
+  gap: 8px;
+}
+
+.temple-drawer-body[hidden] {
+  display: none;
+}
+
+.temple-search {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.temple-search input {
+  width: 100%;
+  border: 1px solid var(--panel-border);
+  background: rgba(10, 9, 8, 0.45);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.temple-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.temple-list {
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+  max-height: min(40vh, 400px);
+}
+
+.temple-item {
+  text-align: left;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+}
+
+.temple-item span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.temple-item:hover,
+.temple-drawer-toggle:hover {
+  border-color: rgba(215, 178, 122, 0.7);
+  color: var(--accent-strong);
+}
+
+.temple-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.temple-label {
+  pointer-events: auto;
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: rgba(18, 16, 14, 0.55);
+  color: #f4efe6;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.temple-label.is-featured {
+  background: rgba(42, 32, 18, 0.72);
+  color: #f0d3a0;
 }
 
 @media (max-width: 760px) {

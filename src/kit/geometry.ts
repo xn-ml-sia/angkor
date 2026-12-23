@@ -4,13 +4,13 @@ import {
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  DodecahedronGeometry,
   LatheGeometry,
   Euler,
   Matrix4,
   Mesh,
   Quaternion,
   Shape,
-  SphereGeometry,
   Vector2,
   Vector3,
   type Material,
@@ -92,7 +92,7 @@ export function makeBoxMesh(
 export function makeLatheMesh(
   points: Vector2[],
   material: Material,
-  segments = 28,
+  segments = 6,
 ): Mesh {
   const geometry = new LatheGeometry(points, segments);
   assignMeterUvs(geometry);
@@ -107,7 +107,7 @@ export function makeCylinderMesh(
   radiusBottom: number,
   height: number,
   material: Material,
-  segments = 16,
+  segments = 5,
 ): Mesh {
   const geometry = new CylinderGeometry(
     radiusTop,
@@ -172,49 +172,24 @@ export function chamferedPillarGeometry(
  * astragals. `height` is the finished stone height in metres.
  */
 export function khmerBalusterProfile(height: number): Vector2[] {
-  const r = height * 0.052;
+  const r = height * 0.062;
   const keys: Array<[number, number]> = [
-    [0.0, 1.48],
-    [0.028, 1.48],
-    [0.046, 1.22],
-    [0.072, 1.58],
-    [0.098, 1.28],
-    [0.128, 1.62],
-    [0.158, 1.18],
-    [0.195, 0.9],
-    [0.235, 0.84],
-    [0.275, 1.22],
-    [0.305, 0.92],
-    [0.345, 0.8],
-    [0.39, 1.12],
-    [0.435, 1.52],
-    [0.48, 1.18],
-    [0.525, 0.82],
-    [0.575, 0.76],
-    [0.62, 1.08],
-    [0.66, 1.46],
-    [0.7, 1.1],
-    [0.745, 0.84],
-    [0.79, 0.8],
-    [0.83, 1.18],
-    [0.865, 1.54],
-    [0.9, 1.2],
-    [0.932, 0.96],
-    [0.962, 1.34],
-    [0.986, 1.46],
-    [1.0, 1.46],
+    [0.0, 1.55],
+    [0.12, 1.55],
+    [0.22, 0.82],
+    [0.5, 1.35],
+    [0.78, 0.82],
+    [0.88, 1.55],
+    [1.0, 1.55],
   ];
   return keys.map(([t, radius]) => new Vector2(Math.max(0.004, r * radius), t * height));
 }
 
 export function lotusCollarProfile(radius: number, height: number): Vector2[] {
   return [
-    new Vector2(radius * 0.72, 0),
-    new Vector2(radius * 1.08, height * 0.18),
-    new Vector2(radius * 0.92, height * 0.42),
-    new Vector2(radius * 1.16, height * 0.68),
-    new Vector2(radius * 0.86, height * 0.88),
-    new Vector2(radius * 0.7, height),
+    new Vector2(radius * 0.7, 0),
+    new Vector2(radius * 1.18, height * 0.38),
+    new Vector2(radius * 0.78, height),
   ];
 }
 
@@ -228,7 +203,7 @@ export function boxGeometry(
   return geometry;
 }
 
-export function latheGeometry(points: Vector2[], segments = 20): BufferGeometry {
+export function latheGeometry(points: Vector2[], segments = 5): BufferGeometry {
   const geometry = new LatheGeometry(points, segments);
   assignMeterUvs(geometry);
   return geometry;
@@ -238,7 +213,7 @@ export function cylinderGeometry(
   radiusTop: number,
   radiusBottom: number,
   height: number,
-  segments = 12,
+  segments = 5,
 ): BufferGeometry {
   const geometry = new CylinderGeometry(
     radiusTop,
@@ -250,8 +225,8 @@ export function cylinderGeometry(
   return geometry;
 }
 
-export function sphereGeometry(radius: number, segments = 10): BufferGeometry {
-  const geometry = new SphereGeometry(radius, segments, Math.max(6, segments - 2));
+export function sphereGeometry(radius: number): BufferGeometry {
+  const geometry = new DodecahedronGeometry(radius, 0);
   assignMeterUvs(geometry);
   return geometry;
 }
@@ -327,12 +302,12 @@ export function flameAntefixGeometry(height = 0.42, width = 0.16): BufferGeometr
   const h = height;
   const w = width;
   shape.moveTo(0, 0);
-  shape.quadraticCurveTo(w * 0.55, h * 0.18, w * 0.42, h * 0.42);
-  shape.quadraticCurveTo(w * 0.72, h * 0.58, w * 0.18, h * 0.78);
-  shape.quadraticCurveTo(w * 0.08, h * 0.92, 0, h);
-  shape.quadraticCurveTo(-w * 0.08, h * 0.92, -w * 0.18, h * 0.78);
-  shape.quadraticCurveTo(-w * 0.72, h * 0.58, -w * 0.42, h * 0.42);
-  shape.quadraticCurveTo(-w * 0.55, h * 0.18, 0, 0);
+  shape.lineTo(w * 0.52, h * 0.28);
+  shape.lineTo(w * 0.28, h * 0.62);
+  shape.lineTo(0, h);
+  shape.lineTo(-w * 0.28, h * 0.62);
+  shape.lineTo(-w * 0.52, h * 0.28);
+  shape.closePath();
   const geometry = new ExtrudeGeometry(shape, {
     depth: w * 0.38,
     bevelEnabled: false,

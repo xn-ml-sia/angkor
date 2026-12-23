@@ -1,5 +1,6 @@
-import { Group, Mesh, Vector2, Vector3 } from "three";
+import { ConeGeometry, Group, Mesh, Vector3 } from "three";
 import {
+  assignMeterUvs,
   boxGeometry,
   cylinderGeometry,
   flameAntefixGeometry,
@@ -10,7 +11,15 @@ import {
   translatePart,
   type GeometryPart,
 } from "./geometry";
+
 import type { KitMaterials } from "./materials";
+
+function hoodFanGeometry(): ReturnType<typeof boxGeometry> {
+  const geometry = new ConeGeometry(0.42, 0.95, 5);
+  geometry.rotateX(Math.PI * 0.5);
+  assignMeterUvs(geometry);
+  return geometry;
+}
 
 export const NAGA_SEGMENT_LENGTH_M = 2.4;
 
@@ -47,19 +56,19 @@ export function createNagaSegmentPrototype(
 
   const carved: GeometryPart[] = [
     {
-      geometry: latheGeometry(lotusCollarProfile(0.16, 0.12), 10),
+      geometry: latheGeometry(lotusCollarProfile(0.16, 0.12), 5),
       position: new Vector3(0, 0.42, -lengthM * 0.5 + 0.16),
     },
     {
-      geometry: latheGeometry(lotusCollarProfile(0.16, 0.12), 10),
+      geometry: latheGeometry(lotusCollarProfile(0.16, 0.12), 5),
       position: new Vector3(0, 0.42, lengthM * 0.5 - 0.16),
     },
     {
-      geometry: latheGeometry(lotusCollarProfile(0.15, 0.1), 10),
+      geometry: latheGeometry(lotusCollarProfile(0.15, 0.1), 5),
       position: new Vector3(0, 1.08, -lengthM * 0.5 + 0.16),
     },
     {
-      geometry: latheGeometry(lotusCollarProfile(0.15, 0.1), 10),
+      geometry: latheGeometry(lotusCollarProfile(0.15, 0.1), 5),
       position: new Vector3(0, 1.08, lengthM * 0.5 - 0.16),
     },
   ];
@@ -68,7 +77,7 @@ export function createNagaSegmentPrototype(
   for (let i = 0; i < bulbCount; i += 1) {
     const z = -lengthM * 0.5 + (i + 0.5) * (lengthM / bulbCount);
     carved.push({
-      geometry: latheGeometry(lotusCollarProfile(0.11, 0.16), 10),
+      geometry: latheGeometry(lotusCollarProfile(0.11, 0.16), 5),
       position: new Vector3(0, 1.22, z),
     });
   }
@@ -94,54 +103,41 @@ export function createNagaTerminalPrototype(): NagaTerminalPrototype {
 
   const carved: GeometryPart[] = [
     {
-      geometry: latheGeometry(
-        [
-          new Vector2(0.38, 0),
-          new Vector2(0.48, 0.22),
-          new Vector2(0.34, 0.55),
-          new Vector2(0.44, 0.92),
-          new Vector2(0.3, 1.25),
-        ],
-        14,
-      ),
-      position: new Vector3(0, 0.78, -0.08),
+      geometry: cylinderGeometry(0.34, 0.46, 1.25, 5),
+      position: new Vector3(0, 1.4, -0.08),
     },
     {
-      geometry: sphereGeometry(0.52, 14),
+      geometry: sphereGeometry(0.52),
       position: new Vector3(0, 2.15, 0.42),
       scale: new Vector3(1.35, 0.95, 1.55),
     },
     {
-      geometry: cylinderGeometry(0.16, 0.28, 0.95, 12),
+      geometry: cylinderGeometry(0.16, 0.28, 0.95, 5),
       position: new Vector3(0, 1.62, 0.08),
       rotationX: 0.62,
     },
   ];
 
-  const heads = 7;
+  const heads = 5;
   for (let i = 0; i < heads; i += 1) {
     const t = i / (heads - 1);
-    const angle = (t - 0.5) * 1.55;
+    const angle = (t - 0.5) * 1.45;
     const radius = 1.15;
     const x = Math.sin(angle) * radius;
     const y = 2.55 + Math.cos(angle) * 0.28;
     const z = 0.62 + Math.cos(angle) * 0.32;
     carved.push({
-      geometry: sphereGeometry(0.32, 12),
+      geometry: hoodFanGeometry(),
       position: new Vector3(x, y, z),
-      scale: new Vector3(0.78, 1.35, 1.55),
-    });
-    carved.push({
-      geometry: sphereGeometry(0.18, 10),
-      position: new Vector3(x * 1.05, y + 0.32, z + 0.28),
-      scale: new Vector3(0.75, 0.9, 1.25),
+      rotationY: angle,
+      scale: new Vector3(0.95, 1.15, 1.25),
     });
     carved.push(
-      translatePart(boxGeometry(0.08, 0.08, 0.16), x, y + 0.04, z + 0.38),
+      translatePart(boxGeometry(0.1, 0.1, 0.18), x, y + 0.04, z + 0.42),
     );
     carved.push({
-      geometry: flameAntefixGeometry(0.42, 0.16),
-      position: new Vector3(x, y + 0.48, z + 0.05),
+      geometry: flameAntefixGeometry(0.48, 0.18),
+      position: new Vector3(x, y + 0.52, z + 0.05),
     });
   }
 
@@ -166,31 +162,25 @@ export function createLionPlinthPrototype(): LionPlinthPrototype {
 
   const carved: GeometryPart[] = [
     {
-      geometry: sphereGeometry(0.28, 12),
+      geometry: sphereGeometry(0.3),
       position: new Vector3(0, 1.12, -0.04),
-      scale: new Vector3(1.25, 1.15, 1.55),
+      scale: new Vector3(1.35, 1.2, 1.65),
     },
     {
-      geometry: sphereGeometry(0.28, 10),
-      position: new Vector3(0, 1.48, 0.34),
-      scale: new Vector3(0.95, 1.05, 0.95),
+      geometry: sphereGeometry(0.28),
+      position: new Vector3(0, 1.5, 0.34),
+      scale: new Vector3(1.05, 1.1, 1.0),
     },
     {
-      geometry: latheGeometry(lotusCollarProfile(0.22, 0.16), 12),
+      geometry: latheGeometry(lotusCollarProfile(0.22, 0.16), 5),
       position: new Vector3(0, 1.08, 0.22),
     },
-    translatePart(boxGeometry(0.12, 0.28, 0.16), -0.16, 0.78, 0.22),
-    translatePart(boxGeometry(0.12, 0.28, 0.16), 0.16, 0.78, 0.22),
-    translatePart(boxGeometry(0.12, 0.26, 0.16), -0.16, 0.76, -0.22),
-    translatePart(boxGeometry(0.12, 0.26, 0.16), 0.16, 0.76, -0.22),
-    {
-      geometry: sphereGeometry(0.07, 8),
-      position: new Vector3(-0.08, 1.22, 0.42),
-    },
-    {
-      geometry: sphereGeometry(0.07, 8),
-      position: new Vector3(0.08, 1.22, 0.42),
-    },
+    translatePart(boxGeometry(0.16, 0.32, 0.2), -0.18, 0.8, 0.22),
+    translatePart(boxGeometry(0.16, 0.32, 0.2), 0.18, 0.8, 0.22),
+    translatePart(boxGeometry(0.16, 0.3, 0.2), -0.18, 0.78, -0.22),
+    translatePart(boxGeometry(0.16, 0.3, 0.2), 0.18, 0.78, -0.22),
+    translatePart(boxGeometry(0.1, 0.1, 0.1), -0.09, 1.24, 0.46),
+    translatePart(boxGeometry(0.1, 0.1, 0.1), 0.09, 1.24, 0.46),
   ];
 
   const dark: GeometryPart[] = [

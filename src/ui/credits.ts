@@ -2,7 +2,7 @@ export const CREDITS_HTML = `
   <div class="credits-panel" role="dialog" aria-modal="true" aria-labelledby="credits-title">
     <header class="credits-header">
       <div>
-        <p class="eyebrow">Phase 1 · Step 6 · Low-Poly &amp; Atmosphere</p>
+        <p class="eyebrow">Phase 1 · Step 7 · Angkor Park &amp; Continuous Zoom</p>
         <h2 id="credits-title">Credits &amp; Data Sources</h2>
       </div>
       <button type="button" class="icon-button" data-credits-close aria-label="Close credits">Close</button>
@@ -40,6 +40,10 @@ export const CREDITS_HTML = `
         <li>
           <strong>Procedural Web Audio soundscape</strong>
           — wind, cicadas, water lap, and a Bakan bell synthesized in the browser with the Web Audio API. No external audio files are streamed.
+        </li>
+        <li>
+          <strong>Angkor Archaeological Park OSM temple dataset</strong>
+          — 104 named Khmer temples, gates, terraces, and monuments with WGS84 coordinates retrieved 2026-12-23 from OpenStreetMap via Overpass / the OSM API (ODbL). The curated TypeScript catalogue lives in <code>src/data/angkorTemples.ts</code> and is projected into the Angkor Wat ENU scene frame at 13.4125° N, 103.8670° E. Baray rings, Angkor Thom walls, Siem Reap River, and hill anchors are likewise OSM-derived; published hill heights come from Wikipedia / APSARA.
         </li>
       </ul>
     </section>

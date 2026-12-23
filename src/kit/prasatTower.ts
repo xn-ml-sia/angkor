@@ -43,6 +43,16 @@ export function redentedSquare(
   ];
 }
 
+/** Six-sided lotus-bud crown so each facet catches warm or cool light. */
+function facetedCrown(half: number): Vector2[] {
+  const points: Vector2[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    points.push(new Vector2(Math.cos(angle) * half, Math.sin(angle) * half));
+  }
+  return points;
+}
+
 function ringAt(points: Vector2[], y: number): number[] {
   const out: number[] = [];
   for (const point of points) {
@@ -201,18 +211,16 @@ export function createPrasatTower(options: PrasatTowerOptions): Group {
   const finialRings: Vector2[][] = [];
   const finialYs: number[] = [];
   const finialBase = baseHalfM * 0.5;
-  const profile = [0.72, 0.58, 0.7, 0.92, 1.0, 0.86, 0.62, 0.38, 0.2, 0.08];
+  const profile = [0.78, 0.62, 0.96, 1.0, 0.7, 0.32, 0.1];
   for (let i = 0; i < profile.length; i += 1) {
     const t = i / (profile.length - 1);
-    finialRings.push(
-      redentedSquare(finialBase * (profile[i] ?? 0.2), finialBase * 0.22),
-    );
+    finialRings.push(facetedCrown(finialBase * (profile[i] ?? 0.2)));
     finialYs.push(bodyHeight + finialHeight * t);
   }
   const finial = loftRings(finialRings, finialYs);
   addMesh(group, finial, materials.roof);
 
-  const tip = redentedSquare(finialBase * 0.07, finialBase * 0.02);
+  const tip = facetedCrown(finialBase * 0.08);
   addMesh(group, capRing(tip, bodyHeight + finialHeight, true), materials.roof);
   addAntefixes(
     group,

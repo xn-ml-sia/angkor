@@ -5,6 +5,7 @@ import { ringToScene } from "../reconstruction/footprintGeometry";
 import { galleryBenchmarkOrigin } from "../reconstruction/galleryBenchmark";
 
 export type CameraPresetId =
+  | "park-atlas"
   | "overview"
   | "moat-complex"
   | "central-sanctuary"
@@ -34,6 +35,12 @@ const pondWest = Math.max(...northPond.map((point) => point.x));
 const galleryOrigin = galleryBenchmarkOrigin();
 
 export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
+  "park-atlas": {
+    id: "park-atlas",
+    label: "Park Atlas",
+    position: new Vector3(sanctuary.x + 2600, 11800, sanctuary.z - 5200),
+    target: new Vector3(sanctuary.x + 2100, 40, sanctuary.z + 2400),
+  },
   overview: {
     id: "overview",
     label: "Overview",
@@ -103,6 +110,8 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
 export const CAMERA_PRESET_LIST = Object.values(CAMERA_PRESETS);
 
 export function syncPresetElevations(groundY: number, waterY: number): void {
+  CAMERA_PRESETS["park-atlas"].position.y = groundY + 12000;
+  CAMERA_PRESETS["park-atlas"].target.y = groundY + 40;
   CAMERA_PRESETS.overview.position.y = groundY + 380;
   CAMERA_PRESETS.overview.target.y = groundY + 28;
   CAMERA_PRESETS["moat-complex"].target.y = groundY + 24;

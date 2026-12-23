@@ -30,6 +30,11 @@ Discover it from the HUD **Living Courtyard** preset. Hold **Shift** and drag, o
 - Low-poly swifts gliding in banked arcs around the five Bakan towers
 - Living Courtyard grass and cloths, plus gallery dust and incense, remain wind-coupled
 
+## Step 7 — Park atlas
+
+- Macro labels for the ~100-temple constellation fade in above the plain and fade out as the camera drops into Angkor Wat
+- Clicking a temple in the HUD drawer glides the camera from the Park Atlas to that sanctuary
+
 ## Later Phase 1 moments
 
 These are planned, not yet built:

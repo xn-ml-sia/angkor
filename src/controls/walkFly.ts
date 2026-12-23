@@ -45,7 +45,8 @@ export class WalkFlyControls {
 
     const altitude = this.camera.position.y - groundY;
     const walking = altitude < 14;
-    const speed = (walking ? 18 : 64) * (shiftHeld ? 2.6 : 1) * dt;
+    const cruise = walking ? 18 : Math.min(920, 64 + altitude * 0.085);
+    const speed = cruise * (shiftHeld ? 2.6 : 1) * dt;
     this.delta.normalize().multiplyScalar(speed);
 
     this.camera.position.add(this.delta);

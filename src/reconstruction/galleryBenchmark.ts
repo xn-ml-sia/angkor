@@ -136,7 +136,7 @@ function addEndPier(
   const stone = materials.carved;
   add(group, makeBoxMesh(half * 2.45, 0.07, half * 2.45, stone), x, 0.035, z);
   add(group, makeBoxMesh(half * 2.18, 0.06, half * 2.18, stone), x, 0.1, z);
-  const base = new Mesh(latheGeometry(lotusCollarProfile(half * 1.15, 0.12), 14), stone);
+  const base = new Mesh(latheGeometry(lotusCollarProfile(half * 1.15, 0.12), 5), stone);
   base.position.set(x, 0.13, z);
   base.castShadow = true;
   group.add(base);
@@ -145,7 +145,7 @@ function addEndPier(
   pillar.castShadow = true;
   pillar.receiveShadow = true;
   group.add(pillar);
-  const capital = new Mesh(latheGeometry(lotusCollarProfile(half * 1.12, 0.11), 14), stone);
+  const capital = new Mesh(latheGeometry(lotusCollarProfile(half * 1.12, 0.11), 5), stone);
   capital.position.set(x, capitalY, z);
   capital.castShadow = true;
   group.add(capital);
@@ -212,10 +212,10 @@ export function createGalleryBenchmark(
   );
 
   const dishZ = -((bayCount - 1) * bayPitch) * 0.5 + bayPitch;
-  const dish = makeCylinderMesh(0.22, 0.24, 0.09, materials.carved, 20);
+  const dish = makeCylinderMesh(0.22, 0.24, 0.09, materials.carved, 5);
   dish.position.set(windowX - 0.18, 1.08, dishZ);
   group.add(dish);
-  const dishWell = makeCylinderMesh(0.13, 0.14, 0.045, materials.dark, 16);
+  const dishWell = makeCylinderMesh(0.13, 0.14, 0.045, materials.dark, 5);
   dishWell.position.set(windowX - 0.18, 1.135, dishZ);
   group.add(dishWell);
 

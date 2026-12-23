@@ -8,8 +8,25 @@ import {
   Object3D,
   Vector3,
 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { facetGeometry } from "../kit/geometry";
 import { hash2, loadSiteRegions, pointInRing } from "./regions";
+
+function lotusBloomGeometry() {
+  const parts: ConeGeometry[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    const petal = new ConeGeometry(0.11, 0.34, 4);
+    petal.rotateZ(Math.PI * 0.38);
+    petal.rotateY((i / 5) * Math.PI * 2);
+    petal.translate(0.1, 0.16, 0);
+    parts.push(petal);
+  }
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  if (!merged) throw new Error("Unable to merge lotus petals");
+  facetGeometry(merged);
+  return merged;
+}
 
 export interface LowPolyLotus {
   group: Group;
@@ -45,11 +62,9 @@ export function createLowPolyLotus(): LowPolyLotus {
     );
   }
 
-  const padGeo = new CylinderGeometry(0.72, 0.78, 0.06, 6);
+  const padGeo = new CylinderGeometry(0.72, 0.78, 0.06, 5);
   facetGeometry(padGeo);
-  const bloomGeo = new ConeGeometry(0.22, 0.28, 5);
-  bloomGeo.translate(0, 0.16, 0);
-  facetGeometry(bloomGeo);
+  const bloomGeo = lotusBloomGeometry();
 
   const padMat = new MeshStandardMaterial({
     color: 0x4f8a45,

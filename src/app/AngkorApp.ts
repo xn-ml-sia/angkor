@@ -15,6 +15,8 @@ import { createSkyDome, type SkyDome } from "../atmosphere/skyDome";
 import { TIME_OF_DAY, type TimeOfDayId } from "../atmosphere/timeOfDay";
 import { createSpatialSoundscape, type SpatialSoundscape } from "../audio/spatialSound";
 import { WalkFlyControls } from "../controls/walkFly";
+import { applyContinuousZoom } from "../controls/continuousZoom";
+import { ANGKOR_TEMPLE_COUNT, type AngkorTemple } from "../data/angkorTemples";
 import { landmarkScenePosition } from "../geo/coordinates";
 import {
   createGalleryAtmosphere,
@@ -25,6 +27,7 @@ import { createLotusRipples, type LotusRipples } from "../living/lotusRipples";
 import { createSwiftFlock, type SwiftFlock } from "../living/swifts";
 import { WindField } from "../living/windField";
 import { createLowPolyWorld, type LowPolyWorld } from "../lowpoly/world";
+import { createParkWorld, type ParkWorld } from "../park/parkWorld";
 import {
   createReconstructionLayer,
   type ReconstructionLayer,
@@ -47,13 +50,15 @@ import {
 import { CAMERA_FAR, CAMERA_NEAR } from "../tiles/tilesetInspection";
 import { createAngkorTileset, type AngkorTileset } from "../tiles/createTileset";
 import { mountHud, type HudHandles } from "../ui/hud";
+import { mountTempleDrawer } from "../ui/templeDrawer";
+import { mountTempleLabels, type TempleLabels } from "../ui/templeLabels";
 
 interface CameraTween {
   fromPosition: Vector3;
   toPosition: Vector3;
   fromTarget: Vector3;
   toTarget: Vector3;
-  elapsed: number;
+  startedAt: number;
   duration: number;
 }
 
@@ -73,6 +78,8 @@ export class AngkorApp {
   private readonly lights: ReturnType<typeof addSceneLights>;
   private readonly sky: SkyDome;
   private readonly lowpoly: LowPolyWorld;
+  private readonly park: ParkWorld;
+  private readonly labels: TempleLabels;
   private readonly swifts: SwiftFlock;
   private readonly ripples: LotusRipples;
   private readonly sound: SpatialSoundscape;
@@ -81,6 +88,7 @@ export class AngkorApp {
   private readonly groundPlane = new Plane(new Vector3(0, 1, 0), 0);
   private readonly sanctuary = landmarkScenePosition("centralSanctuary");
   private tween: CameraTween | null = null;
+  private holdCamera = false;
   private activePreset: CameraPresetId = "overview";
   private timeOfDay: TimeOfDayId = "golden";
   private running = false;
@@ -97,15 +105,18 @@ export class AngkorApp {
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     this.canvas = canvas;
+    const capture = new URLSearchParams(window.location.search).has("capture");
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
       alpha: false,
       powerPreference: "high-performance",
+      preserveDrawingBuffer: capture,
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
     this.scene = new Scene();
@@ -121,7 +132,7 @@ export class AngkorApp {
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.minDistance = 0.55;
-    this.controls.maxDistance = 12000;
+    this.controls.maxDistance = 22000;
     this.controls.screenSpacePanning = false;
     this.walkFly = new WalkFlyControls(this.camera, this.controls);
 
@@ -138,6 +149,8 @@ export class AngkorApp {
 
     this.lowpoly = createLowPolyWorld();
     this.scene.add(this.lowpoly.group);
+    this.park = createParkWorld();
+    this.scene.add(this.park.group);
     this.swifts = createSwiftFlock();
     this.scene.add(this.swifts.group);
     this.ripples = createLotusRipples(this.lowpoly.lotusPositions);
@@ -158,6 +171,17 @@ export class AngkorApp {
           this.hud.setSoundEnabled(this.sound.enabled);
         });
       },
+    });
+    this.labels = mountTempleLabels(hudRoot);
+    mountTempleDrawer(hudRoot, (temple) => this.flyToTemple(temple));
+    this.labels.root.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+        "[data-temple-id]",
+      );
+      const id = button?.dataset.templeId;
+      if (!id) return;
+      const temple = this.park.findTemple(id)?.temple;
+      if (temple) this.flyToTemple(temple);
     });
 
     this.setLayerMode("lowpoly");
@@ -191,9 +215,11 @@ export class AngkorApp {
     const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
     this.lastTime = time;
 
-    this.updateTween(dt);
+    this.updateTween();
     this.walkFly.update(dt, this.reconstruction.groundY, this.shiftHeld);
     this.controls.update();
+    const zoom = this.syncZoom();
+    const showPark = this.reconstruction.getMode() !== "tiles";
     this.wind.update(dt);
     this.courtyard.update(dt, this.wind);
     this.reconstruction.update(time / 1000);
@@ -213,7 +239,14 @@ export class AngkorApp {
       this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
     );
     this.tileset.update(this.camera, this.renderer);
+    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
     this.renderer.render(this.scene, this.camera);
+    this.labels.update(
+      this.camera,
+      this.park.temples.instances,
+      showPark ? zoom.labelOpacity : 0,
+      this.reconstruction.groundY,
+    );
 
     const telemetry = this.tileset.getTelemetry();
     this.hud.setTelemetry(telemetry, this.camera.position.y);
@@ -243,6 +276,10 @@ export class AngkorApp {
           this.reconstruction.waterY,
         );
         this.lowpoly.setHeights(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.park.setHeights(
           this.reconstruction.groundY,
           this.reconstruction.waterY,
         );
@@ -276,9 +313,23 @@ export class AngkorApp {
     }
   };
 
+  private syncZoom() {
+    const zoom = applyContinuousZoom(
+      this.camera,
+      this.controls,
+      this.scene,
+      TIME_OF_DAY[this.timeOfDay],
+      this.reconstruction.groundY,
+    );
+    this.park.setLod(zoom.altitudeM);
+    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
+    return zoom;
+  }
+
   private applyPreset(id: CameraPresetId, animate: boolean): void {
     const preset = CAMERA_PRESETS[id];
     this.activePreset = id;
+    this.holdCamera = false;
     this.hud.setActivePreset(id);
     if (id === "living-courtyard") {
       this.gustMode = true;
@@ -291,6 +342,7 @@ export class AngkorApp {
       this.controls.target.copy(preset.target);
       this.controls.update();
       this.tween = null;
+      this.syncZoom();
       return;
     }
 
@@ -299,15 +351,52 @@ export class AngkorApp {
       toPosition: preset.position.clone(),
       fromTarget: this.controls.target.clone(),
       toTarget: preset.target.clone(),
-      elapsed: 0,
-      duration: 1.15,
+      startedAt: performance.now(),
+      duration: id === "park-atlas" ? 1.7 : 1.15,
     };
   }
 
-  private updateTween(dt: number): void {
+  private flyToTemple(temple: AngkorTemple, animate = true): void {
+    if (temple.id === "angkor-wat") {
+      this.applyPreset("overview", animate);
+      return;
+    }
+    const instance = this.park.findTemple(temple.id);
+    if (!instance) return;
+    const ground = this.reconstruction.groundY;
+    const hill = this.park.landscape.hillHeightAt(instance.position.x, instance.position.z);
+    const target = instance.position.clone();
+    target.y = ground + hill + instance.visitHeight * 0.42;
+    const dist = instance.visitDistance;
+    const position = new Vector3(
+      target.x + dist * 0.72,
+      target.y + dist * 0.48,
+      target.z + dist * 0.78,
+    );
+    this.holdCamera = true;
+    this.hud.setActivePreset("park-atlas");
+    this.aimTempleLights();
+    if (!animate) {
+      this.camera.position.copy(position);
+      this.controls.target.copy(target);
+      this.controls.update();
+      this.tween = null;
+      this.syncZoom();
+      return;
+    }
+    this.tween = {
+      fromPosition: this.camera.position.clone(),
+      toPosition: position,
+      fromTarget: this.controls.target.clone(),
+      toTarget: target,
+      startedAt: performance.now(),
+      duration: 1.85,
+    };
+  }
+
+  private updateTween(): void {
     if (!this.tween) return;
-    this.tween.elapsed += dt;
-    const t = Math.min(1, this.tween.elapsed / this.tween.duration);
+    const t = Math.min(1, (performance.now() - this.tween.startedAt) / (this.tween.duration * 1000));
     const eased = 1 - (1 - t) ** 3;
     this.camera.position.lerpVectors(
       this.tween.fromPosition,
@@ -343,6 +432,8 @@ export class AngkorApp {
     this.reconstruction.setMode(mode, this.tileset.tiles.group);
     const showWorld = mode === "lowpoly";
     this.lowpoly.setVisible(showWorld);
+    this.park.setVisible(mode !== "tiles");
+    this.labels.setVisible(mode !== "tiles");
     this.swifts.group.visible = mode !== "tiles";
     this.ripples.group.visible = mode !== "tiles";
     this.courtyard.group.visible = mode !== "tiles";
@@ -369,7 +460,7 @@ export class AngkorApp {
       return;
     }
     const preset = CAMERA_PRESETS[this.activePreset];
-    if (applyCamera && !this.tween) {
+    if (applyCamera && !this.tween && !this.holdCamera) {
       this.camera.position.copy(preset.position);
       this.controls.target.copy(preset.target);
     }
@@ -558,11 +649,32 @@ export class AngkorApp {
         gustCount: this.wind.getGustCount(),
         drawCalls: this.renderer.info.render.calls,
         templeDrawCalls: this.reconstruction.temple.drawCalls,
+        templeCount: ANGKOR_TEMPLE_COUNT,
+        parkVisible: this.park.group.visible,
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
+      flyToTemple: (id: string, animate = true) => {
+        const temple = this.park.findTemple(id)?.temple;
+        if (temple) this.flyToTemple(temple, animate);
+      },
       setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),
       setTimeOfDay: (id: TimeOfDayId) => this.setTimeOfDay(id),
       reverseWind: () => this.wind.reverse(),
+      pause: () => {
+        this.renderer.setAnimationLoop(null);
+        const zoom = this.syncZoom();
+        this.renderer.render(this.scene, this.camera);
+        this.labels.update(
+          this.camera,
+          this.park.temples.instances,
+          this.reconstruction.getMode() !== "tiles" ? zoom.labelOpacity : 0,
+          this.reconstruction.groundY,
+        );
+      },
+      resume: () => {
+        this.lastTime = performance.now();
+        this.renderer.setAnimationLoop(this.tick);
+      },
     };
     (window as Window & { __ANGKOR__?: typeof debugApi }).__ANGKOR__ = debugApi;
   }

@@ -241,17 +241,21 @@ function addAxialStairs(group: Group, materials: KitMaterials): void {
       stairGroup.add(riserMesh);
     }
     const railOffset = flight.width * 0.5 + 0.28;
+    const slope = Math.atan2(rise, run);
+    const railLen = Math.hypot(run, rise);
     for (const side of [-1, 1]) {
       const rail = flight.alongX
-        ? new BoxGeometry(run, 1.15, 0.32)
-        : new BoxGeometry(0.32, 1.15, run);
+        ? new BoxGeometry(railLen, 1.15, 0.32)
+        : new BoxGeometry(0.32, 1.15, railLen);
       const mesh = new Mesh(rail, materials.carved);
       mesh.position.copy(flight.origin).addScaledVector(flight.dir, run * 0.5);
       if (flight.alongX) mesh.position.z += side * railOffset;
       else mesh.position.x += side * railOffset;
-      mesh.position.y = rise * 0.52;
-      mesh.rotation.z = flight.alongX ? Math.atan2(rise, run) * (flight.dir.x < 0 ? 1 : -1) : 0;
-      mesh.rotation.x = flight.alongX ? 0 : Math.atan2(rise, run) * (flight.dir.z < 0 ? -1 : 1);
+      mesh.position.y = rise * 0.5 + 0.58;
+      // Cheek walls follow the stair slope: the terrace end sits high, the
+      // outer foot sits low, flush with the flight instead of crossing it.
+      mesh.rotation.z = flight.alongX ? slope * (flight.dir.x < 0 ? -1 : 1) : 0;
+      mesh.rotation.x = flight.alongX ? 0 : slope * (flight.dir.z < 0 ? 1 : -1);
       stairGroup.add(mesh);
     }
   }
@@ -417,7 +421,7 @@ export function createFullTempleComplex(
 
   const galleryPrototype = createGalleryBayPrototype({
     balusterCount: 7,
-    radialSegments: 10,
+    radialSegments: 4,
   });
   owned.push({ dispose: () => disposeGalleryBayPrototype(galleryPrototype) });
   const galleryGroup = new Group();
