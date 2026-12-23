@@ -22,6 +22,7 @@ import {
   SOUTH_LIBRARY,
   WEST_GOPURA,
   WESTERN_CAUSEWAY,
+  type Wgs84Ring,
 } from "../geo/footprints";
 import { createPrasatTower } from "../kit/prasatTower";
 import {
@@ -44,6 +45,7 @@ import { NAGA_SEGMENT_LENGTH_M } from "../kit/nagaBalustrade";
 import { assignMeterUvs } from "../kit/geometry";
 import {
   extrudePolygon,
+  extrudeRing,
   polygonCentroid,
   ringToScene,
 } from "../reconstruction/footprintGeometry";
@@ -232,12 +234,13 @@ function addAxialStairs(group: Group, materials: KitMaterials): void {
       mesh.position.copy(flight.origin).addScaledVector(flight.dir, t * run);
       mesh.position.y = y - 0.21;
       stairGroup.add(mesh);
+      const stepRise = rise / steps;
       const riser = flight.alongX
-        ? new BoxGeometry(0.16, y, flight.width)
-        : new BoxGeometry(flight.width, y, 0.16);
+        ? new BoxGeometry(0.16, stepRise, flight.width)
+        : new BoxGeometry(flight.width, stepRise, 0.16);
       const riserMesh = new Mesh(riser, materials.carved);
       riserMesh.position.copy(flight.origin).addScaledVector(flight.dir, t * run);
-      riserMesh.position.y = y * 0.5;
+      riserMesh.position.y = y - stepRise * 0.5;
       stairGroup.add(riserMesh);
     }
     const railOffset = flight.width * 0.5 + 0.28;
@@ -272,22 +275,16 @@ function addWestGopura(group: Group, materials: KitMaterials): Group {
   roofMesh.position.y = 1.55;
 
   const center = polygonCentroid(ringToScene(WEST_GOPURA.outer));
-  const zs = ringToScene(WEST_GOPURA.outer).map((p) => p.z);
-  const spanZ = Math.max(...zs) - Math.min(...zs);
   const towers = new Group();
+  const towerOffsets = [-16.8, 0, 16.8];
   for (let i = 0; i < 3; i += 1) {
-    const t = i / 2;
     const tower = createPrasatTower({
       name: `west-gopura-tower-${i + 1}`,
-      heightM: i === 1 ? 19.5 : 15.2,
-      baseHalfM: i === 1 ? 5.1 : 4.15,
+      heightM: i === 1 ? 17.6 : 13.8,
+      baseHalfM: i === 1 ? 4.55 : 3.65,
       materials,
     });
-    tower.position.set(
-      center.x,
-      1.85,
-      Math.min(...zs) + spanZ * (0.18 + t * 0.64),
-    );
+    tower.position.set(center.x, 1.85, center.z + towerOffsets[i]!);
     towers.add(tower);
   }
   gopura.add(mergeObjectByMaterial(towers, "west-gopura-towers"));
@@ -349,9 +346,33 @@ export function createFullTempleComplex(
     extrudedPaving(PREAH_POAN, 3.35, materials.ashlar, 0, "preah-poan-plinth"),
   );
   for (const gate of [NORTH_GOPURA, SOUTH_GOPURA, EAST_GOPURA]) {
-    paving.add(extrudedPaving(gate, 7.2, materials.ashlar, 0, gate.name));
-    const roof = extrudedPaving(gate, 1.05, materials.roof, 7.2, `${gate.name} roof`);
+    paving.add(extrudedPaving(gate, 2.15, materials.ashlar, 0, gate.name));
+    const roof = extrudedPaving(gate, 0.32, materials.flagstone, 2.15, `${gate.name} deck`);
     paving.add(roof);
+  }
+  const courtyardHoles: Array<{
+    ring: Wgs84Ring;
+    y: number;
+    name: string;
+  }> = [];
+  if (OUTER_GALLERY.holes?.[0]) {
+    courtyardHoles.push({
+      ring: OUTER_GALLERY.holes[0],
+      y: 0.04,
+      name: "third-courtyard",
+    });
+  }
+  if (MIDDLE_GALLERY.holes?.[0]) {
+    courtyardHoles.push({
+      ring: MIDDLE_GALLERY.holes[0],
+      y: 4.12,
+      name: "second-courtyard",
+    });
+  }
+  for (const courtyard of courtyardHoles) {
+    const geometry = extrudeRing(courtyard.ring, 0.16);
+    const mesh = addMesh(paving, geometry, materials.laterite, courtyard.name);
+    mesh.position.y = courtyard.y;
   }
   const mergedPaving = mergeObjectByMaterial(paving, "sandstone-paving");
   disposeObjectGeometries(paving);

@@ -7,6 +7,7 @@ import {
   Raycaster,
   ShapeGeometry,
   Vector3,
+  type Plane,
 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
 import {
@@ -27,6 +28,10 @@ import {
   createFullTempleComplex,
   type FullTempleComplex,
 } from "../temple/fullComplex";
+import {
+  applyTempleCoreClipping,
+  createTempleCoreClipPlanes,
+} from "../temple/terrainClip";
 
 export type ReconstructionLayerMode = "hybrid" | "tiles" | "silhouette";
 
@@ -42,6 +47,7 @@ export interface ReconstructionLayer {
   update: (time: number) => void;
   snapToTerrain: (terrainRoot: Object3D) => boolean;
   setMode: (mode: ReconstructionLayerMode, tilesRoot: Object3D) => void;
+  syncTileClipping: (tilesRoot: Object3D) => void;
   getMode: () => ReconstructionLayerMode;
   dispose: () => void;
 }
@@ -120,6 +126,14 @@ export function createReconstructionLayer(): ReconstructionLayer {
   let groundY = 24;
   let waterY = 23.2;
   let snapped = false;
+  let templeClipPlanes: Plane[] = createTempleCoreClipPlanes(groundY);
+
+  const syncTileClipping = (tilesRoot: Object3D) => {
+    applyTempleCoreClipping(
+      tilesRoot,
+      mode === "hybrid" ? templeClipPlanes : null,
+    );
+  };
 
   const applyHeights = () => {
     massing.group.position.y = groundY;
@@ -179,6 +193,7 @@ export function createReconstructionLayer(): ReconstructionLayer {
 
       groundY = sampledGround + 0.08;
       waterY = (sampledWater ?? sampledGround - 0.35) + 0.42;
+      templeClipPlanes = createTempleCoreClipPlanes(groundY);
       applyHeights();
       snapped = true;
       return true;
@@ -195,7 +210,9 @@ export function createReconstructionLayer(): ReconstructionLayer {
       silhouetteGround.visible = next === "silhouette";
       silhouetteCauseway.visible = next === "silhouette";
       silhouetteHorizon.visible = next === "silhouette";
+      syncTileClipping(tilesRoot);
     },
+    syncTileClipping,
     getMode: () => mode,
     dispose: () => {
       gallery.dispose();
