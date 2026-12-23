@@ -41,7 +41,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
   root.innerHTML = `
     <div class="hud">
       <header class="hud-title">
-        <p class="eyebrow">Phase 1 · Step 6 · Low-Poly &amp; Atmosphere</p>
+        <p class="eyebrow">Phase 1 · Step 7 · Angkor Park &amp; Continuous Zoom</p>
         <h1>Angkor Wat — A Living Virtual Reconstruction</h1>
       </header>
 

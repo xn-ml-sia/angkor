@@ -87,7 +87,7 @@ function colorFor(
   }
   if (kind === "park") {
     target.copy(PARK);
-    target.offsetHSL(0, 0.01, (n - 0.5) * 0.035);
+    target.offsetHSL((n - 0.5) * 0.05, 0.05, (n - 0.5) * 0.09);
     return;
   }
   target.copy(BANK);
@@ -100,8 +100,8 @@ export function createLowPolyTerrain(): LowPolyTerrain {
   const maxX = regions.moat.max.x + pad;
   const minZ = regions.moat.min.z - pad;
   const maxZ = regions.moat.max.z + pad;
-  const cols = 78;
-  const rows = 72;
+  const cols = 22;
+  const rows = 20;
   const dx = (maxX - minX) / cols;
   const dz = (maxZ - minZ) / rows;
 

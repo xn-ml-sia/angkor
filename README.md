@@ -1,19 +1,19 @@
 # Angkor Wat — A Living Virtual Reconstruction
 
-Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 6: Low-Poly Visual Overhaul + Lighting, Atmosphere, Movement & Spatial Sound**.
+Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 7: Continuous Zoom + Angkor Archaeological Park**.
 
 ## What this step includes
 
 - Vite + TypeScript + Three.js scene
-- Default **Low-Poly** museum diorama seated on real OSM / WGS84 Angkor Wat coordinates
+- Default **Low-Poly** museum diorama seated on real OSM / WGS84 Angkor Wat coordinates, with chunky 4–6 sided facets, stepped prasat tiers, and coarse park triangles
+- Continuous zoom from a ~12 km **Park Atlas** of the Angkor Archaeological Park down to the Living Courtyard and Baluster Gallery
+- Curated catalogue of **104 real named Khmer temples and monuments** (`src/data/angkorTemples.ts`) projected into the Angkor Wat ENU frame
+- Park-wide low-poly plain, Phnom Bakheng / Phnom Krom / Phnom Bok hills, West Baray, East Baray, Jayatataka, Srah Srang, Angkor Thom walls and moat, and the Siem Reap River
+- GPU-instanced temple archetypes: Bayon face-towers, stepped pyramids, walled monasteries, water-island sanctuaries, prasats, gates, and terraces
+- HUD **Park Atlas** preset plus a searchable **Temples (~100)** drawer that flies the camera to any site
 - HUD layer toggle: **Low-Poly | Hybrid | 3D Tiles** (Planet / Geofox photogrammetry stays one click away)
-- Faceted Khmer kit: flat-shaded ochre sandstone, mossy laterite, terracotta roofs, per-instance warm/cool variation
-- Stylized terrain apron, sugar palms, jungle canopy, grass clusters, lotus pads and blossoms
-- Dawn / Golden Hour / Noon / Dusk sky dome, raking sunlight, and matching distance fog
-- Reflection ponds and moat water tuned to the active sky and 5-tower silhouette
-- WASD / arrow-key walk-and-fly with gentle ground following
-- Procedural Web Audio soundscape with a HUD Sound toggle
-- Living Courtyard, Baluster Gallery dust and incense, circling Bakan swifts, and lotus ripple rings
+- Faceted Khmer kit, densified jungle canopy and sugar-palm groves, Dawn / Golden / Noon / Dusk atmosphere
+- WASD / arrow-key walk-and-fly, procedural Web Audio, Living Courtyard, and Baluster Gallery
 
 ## Run
 
@@ -36,7 +36,7 @@ The viewport streams:
 
 `https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json`
 
-See `docs/asset-pipeline.md` for planned DSM, OSM, LiDAR, drawing, material, and audio sources, and `docs/moments-of-delight.md` for the living-detail roadmap.
+Park temple coordinates are OpenStreetMap WGS84 values. See `docs/asset-pipeline.md` for planned DSM, OSM, LiDAR, drawing, material, and audio sources, and `docs/moments-of-delight.md` for the living-detail roadmap.
 
 ## License and attribution
 

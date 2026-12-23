@@ -60,7 +60,7 @@ export function createSkyDome(): SkyDome {
   });
   material.fog = false;
 
-  const mesh = new Mesh(new SphereGeometry(9000, 32, 20), material);
+  const mesh = new Mesh(new SphereGeometry(48000, 32, 20), material);
   mesh.name = "sky-dome";
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;

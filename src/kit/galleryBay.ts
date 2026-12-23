@@ -51,7 +51,7 @@ function lotusBaseParts(x: number, z: number, half: number): GeometryPart[] {
     translatePart(boxGeometry(half * 2.45, 0.07, half * 2.45), x, 0.035, z),
     translatePart(boxGeometry(half * 2.18, 0.06, half * 2.18), x, 0.1, z),
     {
-      geometry: latheGeometry(lotusCollarProfile(half * 1.15, 0.12), 14),
+      geometry: latheGeometry(lotusCollarProfile(half * 1.15, 0.12), 5),
       position: new Vector3(x, 0.13, z),
     },
   ];
@@ -65,7 +65,7 @@ function lotusCapitalParts(
 ): GeometryPart[] {
   return [
     {
-      geometry: latheGeometry(lotusCollarProfile(half * 1.12, 0.11), 14),
+      geometry: latheGeometry(lotusCollarProfile(half * 1.12, 0.11), 5),
       position: new Vector3(x, y, z),
     },
     translatePart(boxGeometry(half * 2.2, 0.06, half * 2.2), x, y + 0.14, z),

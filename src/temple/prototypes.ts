@@ -75,7 +75,7 @@ export function createCornerPavilionPrototype(): CornerPavilionPrototype {
   const half = 3.55;
   const window = createBalusterWindowPrototype({
     balusterCount: 5,
-    radialSegments: 10,
+    radialSegments: 4,
   });
   const ashlar: GeometryPart[] = [
     translatePart(boxGeometry(half * 2.35, 0.42, half * 2.35), 0, 0.21, 0),
@@ -87,7 +87,7 @@ export function createCornerPavilionPrototype(): CornerPavilionPrototype {
   ];
   const carved: GeometryPart[] = [
     {
-      geometry: latheGeometry(lotusCollarProfile(0.42, 0.22), 12),
+      geometry: latheGeometry(lotusCollarProfile(0.42, 0.22), 5),
       position: new Vector3(0, 4.55, 0),
     },
   ];
@@ -133,7 +133,7 @@ export function createLibraryPrototype(
 ): LibraryPrototype {
   const window = createBalusterWindowPrototype({
     balusterCount: 7,
-    radialSegments: 10,
+    radialSegments: 4,
   });
   const halfW = widthM * 0.5;
   const halfD = depthM * 0.5;
@@ -149,7 +149,7 @@ export function createLibraryPrototype(
     translatePart(boxGeometry(0.28, 3.2, 0.28), halfD + 2.4, 2.4, -2.15),
     translatePart(boxGeometry(0.28, 3.2, 0.28), halfD + 2.4, 2.4, 2.15),
     {
-      geometry: latheGeometry(lotusCollarProfile(0.55, 0.28), 14),
+      geometry: latheGeometry(lotusCollarProfile(0.55, 0.28), 5),
       position: new Vector3(0, 7.55, 0),
     },
   ];
