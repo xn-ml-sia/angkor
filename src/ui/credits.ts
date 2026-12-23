@@ -2,7 +2,7 @@ export const CREDITS_HTML = `
   <div class="credits-panel" role="dialog" aria-modal="true" aria-labelledby="credits-title">
     <header class="credits-header">
       <div>
-        <p class="eyebrow">Phase 1 · Step 4 · Khmer Architectural Kit</p>
+        <p class="eyebrow">Phase 1 · Step 5 · Full Complex Scale</p>
         <h2 id="credits-title">Credits &amp; Data Sources</h2>
       </div>
       <button type="button" class="icon-button" data-credits-close aria-label="Close credits">Close</button>
@@ -27,7 +27,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>OpenStreetMap contributors</strong>
-          — WGS84 landmark anchors plus footprint rings for the outer enclosure, western gopura and causeway, libraries, reflection ponds, Preah Poan, cruciform terrace, and the three gallery relations 1535019 / 12094941 / 1648455 (ODbL). The baluster gallery is seated on the western wing of relation 1535019. Naga balustrades and the western gopura portal are stamped along the OSM causeway and west-gate anchors.
+          — WGS84 landmark anchors plus footprint rings for the outer enclosure, western gopura and causeway, libraries, reflection ponds, Preah Poan, cruciform terrace, and the three gallery relations 1535019 / 12094941 / 1648455 (ODbL). Step 5 stamps the reusable Khmer kit across those rings: concentric galleries, Preah Poan, libraries, Bakan terrace, and the full western causeway.
         </li>
         <li>
           <strong>EFEO / Glaize gallery proportions</strong>
@@ -35,7 +35,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>Procedural PBR sandstone</strong>
-          — original 1024×1024 albedo, normal, roughness, and AO maps shared by the Step 4 Khmer kit: dressed turned stone, ashlar masonry, flagstone paving, carved relief, and darker roof tile. Poly Haven / ambientCG CC0 sets remain planned as optional replacements.
+          — original 1024×1024 albedo, normal, roughness, and AO maps shared by the Khmer kit and Step 5 full-complex paving: dressed turned stone, ashlar masonry, flagstone, carved relief, roof tile, and laterite. Poly Haven / ambientCG CC0 sets remain planned as optional replacements.
         </li>
       </ul>
     </section>

@@ -14,6 +14,12 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 
 Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
 
+## Active sources (Step 5)
+
+- `src/temple/` deploys the Step 4 kit across the OSM temple rings with shared `InstancedMesh` batches
+- Gallery numbering still follows Glaize: the outer bas-relief gallery is the 3rd enclosure
+- Horizontal placement continues to use the OSM WGS84 rings; published heights remain vertical calibration only
+
 ## Active sources (Step 3)
 
 ### Baluster gallery benchmark

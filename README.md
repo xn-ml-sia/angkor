@@ -1,6 +1,6 @@
 # Angkor Wat — A Living Virtual Reconstruction
 
-Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 4: Khmer Architectural Kit**.
+Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 5: Full Complex Scale**.
 
 ## What this step includes
 
@@ -8,14 +8,13 @@ Interactive Three.js hybrid digital twin of Angkor Wat. This repository currentl
 - Live Planet Labs / Geofox 3D Tiles streamed through NASA AMMOS `3d-tiles-renderer`
 - WGS84 coordinate registry and local metric scene frame
 - OSM-aligned concentric footprint: outer wall, western gopura and causeway, libraries, reflection ponds, three galleries, Preah Poan, and Bakan
-- Redented 5-tower quincunx silhouette with weathered sandstone shading
+- GPU-instanced Khmer galleries, corner pavilions, and axial gopuras around the 3rd, 2nd, and Bakan enclosures
+- Cruciform Preah Poan colonnades with recessed courtyard basins, sandstone libraries, full Naga-lined western causeway, and a triple-tower outer western gopura
+- Weathered Bakan terrace with molded courses and steep axial stairways climbing to the 5 PBR prasat towers
+- High-detail Step 3 baluster gallery benchmark kept on the 3rd-enclosure west wing
 - Animated reflection-pond and moat water, plus Hybrid / 3D Tiles / Silhouette layer control
-- High-detail Khmer baluster window and 4-bay colonnaded gallery seated on the OSM western wing of the 3rd enclosure
-- Reusable GPU-instanced Khmer kit: gallery bays, baluster windows, gopura portal, naga balustrades, lion plinths, and PBR prasat towers
-- Procedural 1024 PBR sandstone, raking gallery sunlight, dust motes, and wind-bent incense
 - Camera presets, tileset telemetry, debug bounds, and a Credits & Data Sources panel
 - Shared wind field and a Living Courtyard vignette on the western causeway / temple forecourt
-- Local asset-pipeline scaffold for later Phase 1 steps
 
 ## Run
 

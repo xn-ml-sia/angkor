@@ -19,6 +19,10 @@ import {
 } from "./galleryBay";
 import type { KitMaterials } from "./materials";
 import {
+  createGopuraPortalPrototype,
+  disposeGopuraPortalPrototype,
+} from "./gopuraPortal";
+import {
   createLionPlinthPrototype,
   createNagaSegmentPrototype,
   createNagaTerminalPrototype,
@@ -96,7 +100,7 @@ export function createInstancedMesh(
   mesh.name = name;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = true;
   for (let i = 0; i < poses.length; i += 1) {
     const pose = poses[i];
     if (!pose) continue;
@@ -104,6 +108,7 @@ export function createInstancedMesh(
   }
   mesh.count = poses.length;
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
   return mesh;
 }
 
@@ -211,6 +216,26 @@ export function stampNagaTerminals(
     instanceCount: poses.length,
     drawCalls: group.children.length,
     dispose: () => disposeNagaTerminalPrototype(prototype),
+  };
+}
+
+export function stampGopuraPortals(
+  materials: KitMaterials,
+  poses: StampPose[],
+): InstancedKitRun {
+  const prototype = createGopuraPortalPrototype();
+  const group = new Group();
+  group.name = "instanced-gopura-portals";
+  addInstanced(group, prototype.ashlar, materials.ashlar, poses, "gopura-ashlar");
+  addInstanced(group, prototype.carved, materials.carved, poses, "gopura-carved");
+  addInstanced(group, prototype.dark, materials.dark, poses, "gopura-dark");
+  addInstanced(group, prototype.relief, materials.relief, poses, "gopura-relief");
+  addInstanced(group, prototype.roof, materials.roof, poses, "gopura-roof");
+  return {
+    group,
+    instanceCount: poses.length,
+    drawCalls: group.children.length,
+    dispose: () => disposeGopuraPortalPrototype(prototype),
   };
 }
 
