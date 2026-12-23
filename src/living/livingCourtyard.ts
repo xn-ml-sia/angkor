@@ -17,6 +17,7 @@ export interface LivingCourtyard {
   group: Group;
   origin: Vector3;
   update: (dt: number, wind: WindField) => void;
+  reset: () => void;
   snapToTerrain: (terrainRoot: Object3D) => boolean;
   tryBeginPull: (point: Vector3) => boolean;
   dragPull: (point: Vector3) => void;
@@ -126,6 +127,11 @@ export function createLivingCourtyard(): LivingCourtyard {
       grass.update(wind);
       for (const cloth of cloths) {
         cloth.update(dt, wind);
+      }
+    },
+    reset: () => {
+      for (const cloth of cloths) {
+        cloth.reset();
       }
     },
     snapToTerrain: (terrainRoot) => {

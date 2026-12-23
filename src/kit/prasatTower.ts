@@ -114,10 +114,12 @@ function addMesh(
   geometry: BufferGeometry,
   material: Mesh["material"],
   castShadow = true,
+  name = "",
 ): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = castShadow;
   mesh.receiveShadow = true;
+  if (name) mesh.name = name;
   group.add(mesh);
   return mesh;
 }
@@ -205,8 +207,8 @@ export function createPrasatTower(options: PrasatTowerOptions): Group {
   }
 
   const body = loftRings(bodyRings, bodyYs);
-  addMesh(group, body, materials.ashlar);
-  addMesh(group, capRing(plinth, 0.02, false), materials.dark, false);
+  addMesh(group, body, materials.ashlar, true, `${options.name}-tier`);
+  addMesh(group, capRing(plinth, 0.02, false), materials.dark, false, `${options.name}-plinth`);
 
   const finialRings: Vector2[][] = [];
   const finialYs: number[] = [];
@@ -218,10 +220,10 @@ export function createPrasatTower(options: PrasatTowerOptions): Group {
     finialYs.push(bodyHeight + finialHeight * t);
   }
   const finial = loftRings(finialRings, finialYs);
-  addMesh(group, finial, materials.roof);
+  addMesh(group, finial, materials.roof, true, `${options.name}-finial`);
 
   const tip = facetedCrown(finialBase * 0.08);
-  addMesh(group, capRing(tip, bodyHeight + finialHeight, true), materials.roof);
+  addMesh(group, capRing(tip, bodyHeight + finialHeight, true), materials.roof, true, `${options.name}-tip`);
   addAntefixes(
     group,
     finialBase * 0.72,

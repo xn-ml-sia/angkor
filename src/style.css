@@ -218,6 +218,134 @@ body,
   margin-top: 8px;
 }
 
+.film-launch {
+  border-color: rgba(215, 178, 122, 0.55);
+  color: var(--accent-strong);
+}
+
+body.film-mode .hud,
+body.film-mode .temple-drawer,
+body.film-mode .temple-labels {
+  display: none;
+}
+
+.film-layer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  color: #f4efe6;
+}
+
+.film-layer[hidden] {
+  display: none;
+}
+
+.film-title-card {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  opacity: 0;
+  text-shadow: 0 2px 18px rgba(20, 12, 6, 0.45);
+}
+
+.film-title-card .film-kicker {
+  margin: 0;
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(42px, 8vw, 92px);
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+}
+
+.film-title-card h2 {
+  margin: 14px 0 0;
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(13px, 1.8vw, 22px);
+  letter-spacing: 0.38em;
+  text-indent: 0.38em;
+  color: #f0d3a0;
+}
+
+.film-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.film-transport {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(920px, calc(100vw - 32px));
+  padding: 10px 12px;
+  background: rgba(12, 10, 8, 0.72);
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  border-radius: 14px;
+}
+
+.film-transport[hidden] {
+  display: none;
+}
+
+.film-transport button {
+  appearance: none;
+  border: 1px solid rgba(244, 239, 230, 0.16);
+  background: rgba(18, 16, 14, 0.7);
+  color: #f4efe6;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.film-scrub {
+  position: relative;
+  flex: 1;
+  min-width: 120px;
+}
+
+.film-scrub input {
+  width: 100%;
+}
+
+.film-ticks {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+  color: #d7b27a;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.film-ticks span {
+  position: absolute;
+  transform: translateX(-20%);
+}
+
+.film-timecode {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #c9c0b2;
+  white-space: nowrap;
+}
+
+.film-layer.is-headless .film-transport {
+  display: none;
+}
+
 .credits-overlay {
   position: absolute;
   inset: 0;

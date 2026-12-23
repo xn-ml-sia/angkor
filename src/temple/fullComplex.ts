@@ -294,8 +294,8 @@ function addWestGopura(group: Group, materials: KitMaterials): Group {
     );
     towers.add(tower);
   }
-  gopura.add(mergeObjectByMaterial(towers, "west-gopura-towers"));
-  disposeObjectGeometries(towers);
+  gopura.add(towers);
+  towers.name = "west-gopura-towers";
 
   const wingPoses: StampPose[] = [];
   const wingZ0 = center.z - 78;

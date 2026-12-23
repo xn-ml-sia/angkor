@@ -69,6 +69,7 @@ export function createGrassField(
   material.customProgramCacheKey = () => "living-grass-wind";
 
   const mesh = new InstancedMesh(geometry, material, count);
+  mesh.name = "living-grass";
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;

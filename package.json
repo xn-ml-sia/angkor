@@ -8,7 +8,11 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "film:score": "node scripts/synth-score.mjs --out angkor-score.wav",
+    "film:render:preview": "npm run build && node scripts/render-film.mjs --preview --out angkor-title-sequence-preview.mp4",
+    "film:render:1080p": "npm run build && node scripts/render-film.mjs --1080p --out angkor-title-sequence-1080p.mp4",
+    "film:render:4k": "npm run build && node scripts/render-film.mjs --4k --out angkor-title-sequence-4k.mp4"
   },
   "repository": {
     "type": "git",
@@ -21,6 +25,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

@@ -3,6 +3,9 @@ dist
 dist-ssr
 *.local
 .DS_Store
+.film-render
+angkor-score.wav
+angkor-title-sequence*.mp4
 
 # Local geospatial / heritage assets are ingested out of band.
 assets/**

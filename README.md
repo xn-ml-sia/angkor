@@ -1,6 +1,6 @@
 # Angkor Wat — A Living Virtual Reconstruction
 
-Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 7: Continuous Zoom + Angkor Archaeological Park**.
+Interactive Three.js hybrid digital twin of Angkor Wat. This repository currently contains **Phase 1, Step 7** plus **Phase 2: ANGKOR — The Kingdom of Stone**, a 90-second low-poly title sequence.
 
 ## What this step includes
 
@@ -29,6 +29,8 @@ npm run typecheck
 npm run build
 npm run preview
 ```
+
+Phase 2 Film Mode: open `?mode=film`, or use the HUD **Title Sequence (90s)** button. Offline picture, score, and 4K commands are in `docs/phase2-title-sequence.md`.
 
 The production bundle uses relative asset paths (`base: './'`). Pushes to `main` deploy a live preview to GitHub Pages at https://xn-ml-sia.github.io/angkor/.
 
