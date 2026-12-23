@@ -112,13 +112,20 @@ function addMesh(
   return mesh;
 }
 
-function cornerAnchors(half: number): Vector3[] {
-  const inset = half * 1.04;
+/**
+ * Diagonal cornice corners of a redented Khmer tier. The plan cuts the
+ * square corner, so the stone edge sits at `(half - m, half - m)`, not
+ * `(half, half)`. A slight inset embeds the antefix base in the cornice.
+ */
+function corniceCorners(half: number, indent = half * 0.26): Vector3[] {
+  const i = Math.min(indent, half * 0.42);
+  const m = i * 0.52;
+  const corner = (half - m) * 0.94;
   return [
-    new Vector3(inset, 0, inset),
-    new Vector3(inset, 0, -inset),
-    new Vector3(-inset, 0, inset),
-    new Vector3(-inset, 0, -inset),
+    new Vector3(corner, 0, corner),
+    new Vector3(corner, 0, -corner),
+    new Vector3(-corner, 0, corner),
+    new Vector3(-corner, 0, -corner),
   ];
 }
 
@@ -127,10 +134,12 @@ function addAntefixes(
   half: number,
   y: number,
   material: Mesh["material"],
-  scale: number,
+  indent = half * 0.26,
 ): void {
-  for (const corner of cornerAnchors(half)) {
-    const geometry = flameAntefixGeometry(3.4 * scale, 1.15 * scale);
+  const height = Math.min(1.05, Math.max(0.38, half * 0.2));
+  const width = height * 0.36;
+  for (const corner of corniceCorners(half, indent)) {
+    const geometry = flameAntefixGeometry(height, width);
     const mesh = new Mesh(geometry, material);
     mesh.position.set(corner.x, y, corner.z);
     mesh.rotation.y = Math.atan2(corner.x, corner.z);
@@ -167,25 +176,22 @@ export function createPrasatTower(options: PrasatTowerOptions): Group {
     const half0 = baseHalfM * (1 - t0 * 0.42);
     const half1 = baseHalfM * (1 - t1 * 0.48);
     const halfCornice = half1 * 1.14;
+    const corniceHalf = halfCornice * 0.92;
+    const corniceIndent = halfCornice * 0.24;
     const y0 = bodyHeight * (0.07 + t0 * 0.93);
     const y1 = bodyHeight * (0.07 + t1 * 0.93);
     const y2 = bodyHeight * (0.07 + t2 * 0.93);
+    const corniceTopY = y1 + (y2 - y1) * 0.55;
 
     bodyRings.push(
       redentedSquare(half0),
       redentedSquare(half1),
       redentedSquare(halfCornice, halfCornice * 0.26),
-      redentedSquare(halfCornice * 0.92, halfCornice * 0.24),
+      redentedSquare(corniceHalf, corniceIndent),
       redentedSquare(half1 * 0.9),
     );
-    bodyYs.push(y0, y1, y1 + (y2 - y1) * 0.28, y1 + (y2 - y1) * 0.55, y2);
-    addAntefixes(
-      group,
-      halfCornice,
-      y1 + (y2 - y1) * 0.42,
-      materials.relief,
-      Math.max(0.7, 1.05 - t0 * 0.28),
-    );
+    bodyYs.push(y0, y1, y1 + (y2 - y1) * 0.28, corniceTopY, y2);
+    addAntefixes(group, corniceHalf, corniceTopY - 0.02, materials.relief, corniceIndent);
   }
 
   const body = loftRings(bodyRings, bodyYs);
@@ -208,7 +214,13 @@ export function createPrasatTower(options: PrasatTowerOptions): Group {
 
   const tip = redentedSquare(finialBase * 0.07, finialBase * 0.02);
   addMesh(group, capRing(tip, bodyHeight + finialHeight, true), materials.roof);
-  addAntefixes(group, finialBase * 0.72, bodyHeight + finialHeight * 0.12, materials.relief, 0.85);
+  addAntefixes(
+    group,
+    finialBase * 0.72,
+    bodyHeight + finialHeight * 0.08,
+    materials.relief,
+    finialBase * 0.16,
+  );
 
   return group;
 }
