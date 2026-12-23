@@ -71,7 +71,7 @@ export function setTempleShadowFrustum(sun: DirectionalLight): void {
 
 export function setGalleryShadowFrustum(sun: DirectionalLight): void {
   sun.color.set(0xffd7a0);
-  sun.intensity = 3.15;
+  sun.intensity = 3.85;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = 48;
@@ -96,7 +96,7 @@ export function setTempleFill(lights: SceneLights): void {
 }
 
 export function setGalleryFill(lights: SceneLights): void {
-  lights.hemisphere.intensity = 0.34;
-  lights.ambient.intensity = 0.08;
-  lights.courtyardBacklight.intensity = 0.55;
+  lights.hemisphere.intensity = 0.4;
+  lights.ambient.intensity = 0.1;
+  lights.courtyardBacklight.intensity = 0.48;
 }

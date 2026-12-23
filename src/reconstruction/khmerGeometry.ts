@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
@@ -17,35 +18,41 @@ export function ensureAoUv(geometry: BufferGeometry): void {
   }
 }
 
-export function scaleBoxUvs(
-  geometry: BoxGeometry,
-  width: number,
-  height: number,
-  depth: number,
-  metersPerTile = 3.4,
-): void {
-  const uv = geometry.getAttribute("uv");
-  if (!uv) return;
-  const faces: Array<[number, number]> = [
-    [depth, height],
-    [depth, height],
-    [width, depth],
-    [width, depth],
-    [width, height],
-    [width, height],
-  ];
-  for (let face = 0; face < 6; face += 1) {
-    const [su, sv] = faces[face] ?? [1, 1];
-    for (let i = 0; i < 4; i += 1) {
-      const index = face * 4 + i;
-      uv.setXY(
-        index,
-        uv.getX(index) * (su / metersPerTile),
-        uv.getY(index) * (sv / metersPerTile),
-      );
+/**
+ * Planar UVs in metres so PBR maps keep a stable grain size on boxes,
+ * lathes, cylinders, and chamfered pillars.
+ */
+export function assignMeterUvs(geometry: BufferGeometry): void {
+  geometry.computeVertexNormals();
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  if (!position || !normal) return;
+
+  const uvs = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const nx = Math.abs(normal.getX(i));
+    const ny = Math.abs(normal.getY(i));
+    const nz = Math.abs(normal.getZ(i));
+    let u = x;
+    let v = y;
+    if (ny >= nx && ny >= nz) {
+      u = x;
+      v = z;
+    } else if (nx >= nz) {
+      u = z;
+      v = y;
+    } else {
+      u = x;
+      v = y;
     }
+    uvs[i * 2] = u;
+    uvs[i * 2 + 1] = v;
   }
-  uv.needsUpdate = true;
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uvs.slice(), 2));
 }
 
 export function makeBoxMesh(
@@ -56,8 +63,7 @@ export function makeBoxMesh(
   castShadow = true,
 ): Mesh {
   const geometry = new BoxGeometry(width, height, depth);
-  scaleBoxUvs(geometry, width, height, depth);
-  ensureAoUv(geometry);
+  assignMeterUvs(geometry);
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = castShadow;
   mesh.receiveShadow = true;
@@ -70,7 +76,7 @@ export function makeLatheMesh(
   segments = 28,
 ): Mesh {
   const geometry = new LatheGeometry(points, segments);
-  ensureAoUv(geometry);
+  assignMeterUvs(geometry);
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -90,7 +96,7 @@ export function makeCylinderMesh(
     height,
     segments,
   );
-  ensureAoUv(geometry);
+  assignMeterUvs(geometry);
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -126,7 +132,7 @@ export function makeChamferedPillar(
   });
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, height * 0.5, 0);
-  ensureAoUv(geometry);
+  assignMeterUvs(geometry);
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -138,33 +144,48 @@ export function makeChamferedPillar(
  * astragals. `height` is the finished stone height in metres.
  */
 export function khmerBalusterProfile(height: number): Vector2[] {
-  const r = height * 0.048;
+  const r = height * 0.052;
   const keys: Array<[number, number]> = [
-    [0.0, 1.42],
-    [0.035, 1.42],
-    [0.05, 1.18],
-    [0.08, 1.52],
-    [0.115, 1.22],
-    [0.15, 0.92],
-    [0.2, 0.86],
-    [0.245, 1.18],
-    [0.275, 0.9],
-    [0.33, 0.82],
-    [0.38, 1.08],
-    [0.43, 1.46],
-    [0.48, 1.12],
-    [0.54, 0.8],
-    [0.6, 0.78],
-    [0.65, 1.14],
-    [0.69, 0.88],
-    [0.75, 0.84],
-    [0.8, 1.22],
-    [0.845, 1.5],
-    [0.885, 1.16],
-    [0.92, 0.94],
-    [0.955, 1.28],
-    [0.985, 1.4],
-    [1.0, 1.4],
+    [0.0, 1.48],
+    [0.028, 1.48],
+    [0.046, 1.22],
+    [0.072, 1.58],
+    [0.098, 1.28],
+    [0.128, 1.62],
+    [0.158, 1.18],
+    [0.195, 0.9],
+    [0.235, 0.84],
+    [0.275, 1.22],
+    [0.305, 0.92],
+    [0.345, 0.8],
+    [0.39, 1.12],
+    [0.435, 1.52],
+    [0.48, 1.18],
+    [0.525, 0.82],
+    [0.575, 0.76],
+    [0.62, 1.08],
+    [0.66, 1.46],
+    [0.7, 1.1],
+    [0.745, 0.84],
+    [0.79, 0.8],
+    [0.83, 1.18],
+    [0.865, 1.54],
+    [0.9, 1.2],
+    [0.932, 0.96],
+    [0.962, 1.34],
+    [0.986, 1.46],
+    [1.0, 1.46],
   ];
   return keys.map(([t, radius]) => new Vector2(Math.max(0.004, r * radius), t * height));
+}
+
+export function lotusCollarProfile(radius: number, height: number): Vector2[] {
+  return [
+    new Vector2(radius * 0.72, 0),
+    new Vector2(radius * 1.08, height * 0.18),
+    new Vector2(radius * 0.92, height * 0.42),
+    new Vector2(radius * 1.16, height * 0.68),
+    new Vector2(radius * 0.86, height * 0.88),
+    new Vector2(radius * 0.7, height),
+  ];
 }

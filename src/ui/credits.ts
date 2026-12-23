@@ -35,7 +35,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>Procedural PBR sandstone</strong>
-          — original 1024×1024 albedo, normal, roughness, and AO maps authored for this step: warm grey-ochre Khmer sandstone, ashlar joints, and moss/lichen weathering. Poly Haven / ambientCG CC0 sets remain planned for the later modular kit.
+          — original 1024×1024 albedo, normal, roughness, and AO maps authored for this step: dressed Khmer sandstone for turned balusters and pillars, large ashlar wall courses, worn gallery flagstones, and moss/lichen weathering. Poly Haven / ambientCG CC0 sets remain planned for the later modular kit.
         </li>
       </ul>
     </section>

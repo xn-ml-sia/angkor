@@ -12,6 +12,7 @@ import { OUTER_GALLERY } from "../geo/footprints";
 import { ringToScene } from "./footprintGeometry";
 import {
   khmerBalusterProfile,
+  lotusCollarProfile,
   makeBoxMesh,
   makeChamferedPillar,
   makeCylinderMesh,
@@ -128,9 +129,11 @@ function lotusBase(
   z: number,
   half: number,
 ): void {
-  add(group, makeBoxMesh(half * 2.35, 0.08, half * 2.35, material), x, 0.04, z);
-  add(group, makeBoxMesh(half * 2.1, 0.07, half * 2.1, material), x, 0.115, z);
-  add(group, makeBoxMesh(half * 1.85, 0.06, half * 1.85, material), x, 0.18, z);
+  add(group, makeBoxMesh(half * 2.45, 0.07, half * 2.45, material), x, 0.035, z);
+  add(group, makeBoxMesh(half * 2.18, 0.06, half * 2.18, material), x, 0.1, z);
+  const collar = makeLatheMesh(lotusCollarProfile(half * 1.15, 0.12), material, 16);
+  collar.position.set(x, 0.13, z);
+  group.add(collar);
 }
 
 function lotusCapital(
@@ -141,9 +144,11 @@ function lotusCapital(
   z: number,
   half: number,
 ): void {
-  add(group, makeBoxMesh(half * 1.9, 0.06, half * 1.9, material), x, y + 0.03, z);
-  add(group, makeBoxMesh(half * 2.15, 0.07, half * 2.15, material), x, y + 0.095, z);
-  add(group, makeBoxMesh(half * 2.4, 0.08, half * 2.4, material), x, y + 0.17, z);
+  const collar = makeLatheMesh(lotusCollarProfile(half * 1.12, 0.11), material, 16);
+  collar.position.set(x, y, z);
+  group.add(collar);
+  add(group, makeBoxMesh(half * 2.2, 0.06, half * 2.2, material), x, y + 0.14, z);
+  add(group, makeBoxMesh(half * 2.48, 0.07, half * 2.48, material), x, y + 0.205, z);
 }
 
 function addBalusterWindow(
@@ -152,7 +157,7 @@ function addBalusterWindow(
   x: number,
   z: number,
 ): { sillY: number; openingHalfZ: number } {
-  const stone = materials.stone;
+  const stone = materials.dressed;
   const dark = materials.stoneDark;
   const sillY = 0.98;
   const openingH = 1.72;
@@ -160,20 +165,35 @@ function addBalusterWindow(
   const recess = 0.22;
   const jamb = 0.16;
 
-  add(group, makeBoxMesh(0.42, 0.16, openingHalfZ * 2 + 0.42, dark), x, sillY - 0.08, z);
+  add(group, makeBoxMesh(0.46, 0.14, openingHalfZ * 2 + 0.48, dark), x, sillY - 0.07, z);
+  add(group, makeBoxMesh(0.34, 0.06, openingHalfZ * 2 + 0.36, stone), x - 0.04, sillY + 0.02, z);
   add(
     group,
-    makeBoxMesh(0.18, openingH + 0.12, jamb, stone),
-    x,
+    makeBoxMesh(0.22, openingH + 0.16, jamb, stone),
+    x - 0.02,
     sillY + openingH * 0.5,
     z - openingHalfZ - jamb * 0.5,
   );
   add(
     group,
-    makeBoxMesh(0.18, openingH + 0.12, jamb, stone),
-    x,
+    makeBoxMesh(0.22, openingH + 0.16, jamb, stone),
+    x - 0.02,
     sillY + openingH * 0.5,
     z + openingHalfZ + jamb * 0.5,
+  );
+  add(
+    group,
+    makeBoxMesh(0.12, openingH + 0.04, 0.08, dark),
+    x - 0.12,
+    sillY + openingH * 0.5,
+    z - openingHalfZ - 0.02,
+  );
+  add(
+    group,
+    makeBoxMesh(0.12, openingH + 0.04, 0.08, dark),
+    x - 0.12,
+    sillY + openingH * 0.5,
+    z + openingHalfZ + 0.02,
   );
 
   const colonnetteL = makeLatheMesh(
@@ -206,15 +226,16 @@ function addBalusterWindow(
   }
 
   const lintelY = sillY + openingH + 0.1;
-  add(group, makeBoxMesh(0.38, 0.18, openingHalfZ * 2 + 0.55, stone), x, lintelY, z);
-  add(group, makeBoxMesh(0.44, 0.08, openingHalfZ * 2 + 0.7, dark), x, lintelY + 0.13, z);
+  add(group, makeBoxMesh(0.4, 0.2, openingHalfZ * 2 + 0.62, stone), x, lintelY, z);
+  add(group, makeBoxMesh(0.46, 0.07, openingHalfZ * 2 + 0.78, dark), x, lintelY + 0.135, z);
+  add(group, makeBoxMesh(0.18, 0.08, 0.22, stone), x - 0.08, lintelY + 0.02, z);
 
-  const pedimentY = lintelY + 0.28;
-  add(group, makeBoxMesh(0.28, 0.16, 1.55, stone), x + 0.02, pedimentY, z);
-  add(group, makeBoxMesh(0.24, 0.14, 1.18, stone), x + 0.03, pedimentY + 0.15, z);
-  add(group, makeBoxMesh(0.2, 0.13, 0.82, stone), x + 0.04, pedimentY + 0.285, z);
-  add(group, makeBoxMesh(0.16, 0.12, 0.46, dark), x + 0.05, pedimentY + 0.41, z);
-  add(group, makeBoxMesh(0.12, 0.1, 0.2, stone), x + 0.06, pedimentY + 0.52, z);
+  const pedimentY = lintelY + 0.3;
+  add(group, makeBoxMesh(0.3, 0.15, 1.62, stone), x + 0.02, pedimentY, z);
+  add(group, makeBoxMesh(0.26, 0.13, 1.24, stone), x + 0.03, pedimentY + 0.14, z);
+  add(group, makeBoxMesh(0.22, 0.12, 0.88, stone), x + 0.04, pedimentY + 0.265, z);
+  add(group, makeBoxMesh(0.18, 0.11, 0.52, dark), x + 0.05, pedimentY + 0.38, z);
+  add(group, makeBoxMesh(0.14, 0.1, 0.24, stone), x + 0.06, pedimentY + 0.485, z);
 
   return { sillY, openingHalfZ };
 }
@@ -227,29 +248,50 @@ function addCorbelVault(
   springY: number,
 ): number {
   const courses = 6;
+  const thickness = 0.22;
+  const projection = 0.175;
   let y = springY;
   for (let i = 0; i < courses; i += 1) {
-    const inset = 0.1 + i * 0.15;
-    const thickness = 0.15;
-    const courseW = 0.28;
+    const reach = (i + 1) * projection;
+    const leftOuter = -innerHalf - 0.1;
+    const leftInner = -innerHalf + reach;
+    const leftWidth = leftInner - leftOuter;
     add(
       group,
-      makeBoxMesh(courseW, thickness, length, material),
-      -innerHalf + inset,
+      makeBoxMesh(leftWidth, thickness, length, material),
+      (leftOuter + leftInner) * 0.5,
       y + thickness * 0.5,
       0,
     );
     add(
       group,
-      makeBoxMesh(courseW, thickness, length, material),
-      innerHalf - inset,
+      makeBoxMesh(0.06, 0.05, length, material),
+      leftInner - 0.02,
+      y - 0.01,
+      0,
+    );
+    const rightOuter = innerHalf + 0.1;
+    const rightInner = innerHalf - reach;
+    const rightWidth = rightOuter - rightInner;
+    add(
+      group,
+      makeBoxMesh(rightWidth, thickness, length, material),
+      (rightOuter + rightInner) * 0.5,
       y + thickness * 0.5,
       0,
     );
-    y += thickness * 0.95;
+    add(
+      group,
+      makeBoxMesh(0.06, 0.05, length, material),
+      rightInner + 0.02,
+      y - 0.01,
+      0,
+    );
+    y += thickness * 0.96;
   }
-  add(group, makeBoxMesh(0.34, 0.16, length + 0.08, material), 0, y + 0.08, 0);
-  return y + 0.18;
+  const gap = Math.max(0.22, (innerHalf - courses * projection) * 2 + 0.18);
+  add(group, makeBoxMesh(gap, 0.18, length + 0.06, material), 0, y + 0.09, 0);
+  return y + 0.2;
 }
 
 function addHalfVaultEave(
@@ -262,21 +304,27 @@ function addHalfVaultEave(
 ): void {
   const courses = 5;
   for (let i = 0; i < courses; i += 1) {
-    const x = startX + 0.18 + i * 0.22;
-    const y = springY - i * 0.11;
-    add(group, makeBoxMesh(0.28, 0.12, length, material), x, y, 0);
+    const reach = 0.28 + i * 0.22;
+    const y = springY - i * 0.1;
+    add(
+      group,
+      makeBoxMesh(reach, 0.14, length, material),
+      startX + reach * 0.5,
+      y,
+      0,
+    );
   }
-  const eaveX = startX + 1.22;
-  add(group, makeBoxMesh(0.18, 0.1, length + 0.16, roofMaterial), eaveX, springY - 0.58, 0);
+  const eaveX = startX + 1.28;
+  add(group, makeBoxMesh(0.2, 0.1, length + 0.18, roofMaterial), eaveX, springY - 0.54, 0);
 
-  const ridgeCount = 9;
+  const ridgeCount = 11;
   for (let i = 0; i < ridgeCount; i += 1) {
     const z = -length * 0.5 + (i + 0.5) * (length / ridgeCount);
     add(
       group,
-      makeBoxMesh(1.35, 0.07, 0.08, roofMaterial),
-      startX + 0.7,
-      springY - 0.18,
+      makeBoxMesh(1.42, 0.06, 0.07, roofMaterial),
+      startX + 0.72,
+      springY - 0.16,
       z,
     );
   }
@@ -340,10 +388,10 @@ export function createGalleryBenchmark(): GalleryBenchmark {
   const pillarX = corridor * 0.5 - 0.08;
   const verandaX = windowX + 1.15;
 
-  addFlagstones(group, materials.stoneDark, length, corridor + 0.35);
+  addFlagstones(group, materials.floor, length, corridor + 0.35);
   add(
     group,
-    makeBoxMesh(1.7, 0.08, length, materials.stoneDark, false),
+    makeBoxMesh(1.7, 0.08, length, materials.floor, false),
     verandaX,
     0.02,
     0,
@@ -375,6 +423,7 @@ export function createGalleryBenchmark(): GalleryBenchmark {
   );
 
   const windowZs: number[] = [];
+  const pierZs: number[] = [];
   for (let bay = 0; bay < bayCount; bay += 1) {
     const z = -((bayCount - 1) * bayPitch) * 0.5 + bay * bayPitch;
     windowZs.push(z);
@@ -389,18 +438,27 @@ export function createGalleryBenchmark(): GalleryBenchmark {
         z + bayPitch * 0.5,
       );
     }
+  }
 
-    lotusBase(group, materials.stoneDark, pillarX, z, 0.24);
-    const pillar = makeChamferedPillar(0.21, 2.95, 0.045, materials.stone);
+  const firstWindowZ = windowZs[0] ?? 0;
+  pierZs.push(firstWindowZ - bayPitch * 0.5);
+  for (let bay = 0; bay < bayCount - 1; bay += 1) {
+    pierZs.push((windowZs[bay] ?? 0) + bayPitch * 0.5);
+  }
+  pierZs.push((windowZs[windowZs.length - 1] ?? 0) + bayPitch * 0.5);
+
+  for (const z of pierZs) {
+    lotusBase(group, materials.dressed, pillarX, z, 0.24);
+    const pillar = makeChamferedPillar(0.21, 2.95, 0.045, materials.dressed);
     pillar.position.set(pillarX, 0.22, z);
     group.add(pillar);
-    lotusCapital(group, materials.stone, pillarX, 3.17, z, 0.24);
+    lotusCapital(group, materials.dressed, pillarX, 3.17, z, 0.24);
 
-    lotusBase(group, materials.stoneDark, verandaX, z, 0.18);
-    const verandaPillar = makeChamferedPillar(0.16, 2.35, 0.035, materials.stone);
+    lotusBase(group, materials.dressed, verandaX, z, 0.18);
+    const verandaPillar = makeChamferedPillar(0.16, 2.35, 0.035, materials.dressed);
     verandaPillar.position.set(verandaX, 0.18, z);
     group.add(verandaPillar);
-    lotusCapital(group, materials.stone, verandaX, 2.53, z, 0.18);
+    lotusCapital(group, materials.dressed, verandaX, 2.53, z, 0.18);
   }
 
   add(
@@ -418,9 +476,9 @@ export function createGalleryBenchmark(): GalleryBenchmark {
     length * 0.5 - 0.1,
   );
 
-  add(group, makeBoxMesh(0.28, 0.16, length, materials.stone), innerX + 0.2, 3.52, 0);
-  add(group, makeBoxMesh(0.28, 0.16, length, materials.stone), windowX, 3.52, 0);
-  const vaultTop = addCorbelVault(group, materials.stone, length - 0.15, corridor * 0.5, 3.62);
+  add(group, makeBoxMesh(0.32, 0.14, length, materials.dressed), innerX + 0.22, 3.5, 0);
+  add(group, makeBoxMesh(0.32, 0.14, length, materials.dressed), windowX - 0.04, 3.5, 0);
+  const vaultTop = addCorbelVault(group, materials.dressed, length - 0.15, corridor * 0.5, 3.58);
   addHalfVaultEave(group, materials.stone, materials.roof, length, windowX + 0.2, 3.48);
 
   const roofY = vaultTop + 0.18;
@@ -447,11 +505,11 @@ export function createGalleryBenchmark(): GalleryBenchmark {
   );
 
   const dishZ = windowZs[1] ?? 0;
-  const dish = makeCylinderMesh(0.16, 0.18, 0.07, materials.stoneDark, 18);
-  dish.position.set(windowX - 0.08, 1.04, dishZ);
+  const dish = makeCylinderMesh(0.22, 0.24, 0.09, materials.dressed, 20);
+  dish.position.set(windowX - 0.18, 1.08, dishZ);
   group.add(dish);
-  const dishWell = makeCylinderMesh(0.1, 0.11, 0.035, materials.stone, 16);
-  dishWell.position.set(windowX - 0.08, 1.08, dishZ);
+  const dishWell = makeCylinderMesh(0.13, 0.14, 0.045, materials.stoneDark, 16);
+  dishWell.position.set(windowX - 0.18, 1.135, dishZ);
   group.add(dishWell);
 
   const lookTarget = origin.clone();

@@ -80,66 +80,50 @@ interface StoneSample {
   height: number;
   roughness: number;
   ao: number;
+}
+
+interface Grain {
+  grain: number;
+  fine: number;
+  pit: number;
+  weather: number;
   moss: number;
 }
 
-function sampleKhmerSandstone(x: number, y: number): StoneSample {
-  const u = x / MAP_SIZE;
-  const v = y / MAP_SIZE;
+function sampleGrain(u: number, v: number): Grain {
+  const grain = fbm(u * 46, v * 46, 5);
+  const fine = fbm(u * 168 + 9, v * 168 - 4, 3);
+  const pit = fbm(u * 18 + 3.2, v * 18 - 1.4, 4);
+  const weather = fbm(u * 5.4, v * 5.4, 4);
+  const lichen = fbm(u * 9.5 + 18, v * 9.5 - 7, 4);
+  const moss =
+    Math.max(0, lichen - 0.62) * 1.55 * (0.3 + weather * 0.7);
+  return { grain, fine, pit, weather, moss };
+}
 
-  const courseH = 0.086;
-  const course = Math.floor(v / courseH);
-  const courseV = v / courseH - course;
-  const blockW = 0.27 + hash2(course * 3.1, 2.7) * 0.08;
-  const offset = (course % 2) * blockW * 0.5;
-  const blockU = (u + offset) / blockW;
-  const block = Math.floor(blockU);
-  const localU = blockU - block;
-
-  const jointU = Math.min(localU, 1 - localU);
-  const jointV = Math.min(courseV, 1 - courseV);
-  const joint = Math.min(jointU * blockW * 36, jointV * 28);
-  const inJoint = joint < 1;
-
-  const grain = fbm(u * 38, v * 38, 5);
-  const fine = fbm(u * 140 + 9, v * 140 - 4, 3);
-  const pit = fbm(u * 22 + 3.2, v * 22 - 1.4, 4);
-  const weather = fbm(u * 6.5, v * 6.5, 4);
-  const lichen = fbm(u * 11 + 18, v * 11 - 7, 4);
-  const mossPatch =
-    Math.max(0, lichen - 0.58) * 1.8 * (0.35 + weather * 0.65) * (inJoint ? 1.25 : 0.55);
-
-  const blockTone = 0.94 + hash2(block + course * 17.2, course * 4.4) * 0.1;
-  let height =
-    0.52 +
-    grain * 0.16 +
-    fine * 0.1 -
-    (inJoint ? (1 - joint) * 0.22 : 0) -
-    Math.max(0, pit - 0.62) * 0.16;
-  height *= inJoint ? 0.86 : 1;
-
-  const warmth = 0.94 + grain * 0.1 + weather * 0.05;
-  let r = 158 * warmth * blockTone;
-  let g = 138 * warmth * blockTone;
-  let b = 112 * (0.92 + grain * 0.07) * blockTone;
-
-  if (inJoint) {
-    r *= 0.86;
-    g *= 0.84;
-    b *= 0.8;
-  }
-
-  r = r * (1 - mossPatch) + 78 * mossPatch;
-  g = g * (1 - mossPatch) + 92 * mossPatch;
-  b = b * (1 - mossPatch) + 58 * mossPatch;
-
-  const cavity = inJoint ? 0.42 + joint * 0.3 : 0.78 + grain * 0.18;
-  const ao = Math.min(1, cavity * (1 - Math.max(0, pit - 0.7) * 0.45));
+function paintStone(
+  grain: Grain,
+  height: number,
+  jointDarken: number,
+  mossBoost: number,
+): StoneSample {
+  const moss = Math.min(1, grain.moss * mossBoost);
+  const warmth = 0.96 + grain.grain * 0.07 + grain.weather * 0.04;
+  let r = 168 * warmth;
+  let g = 150 * warmth;
+  let b = 124 * (0.94 + grain.grain * 0.05);
+  r *= 1 - jointDarken;
+  g *= 1 - jointDarken * 0.96;
+  b *= 1 - jointDarken * 0.9;
+  r = r * (1 - moss) + 86 * moss;
+  g = g * (1 - moss) + 98 * moss;
+  b = b * (1 - moss) + 64 * moss;
+  const cavity = 0.82 + grain.grain * 0.14 - jointDarken * 0.55;
+  const ao = Math.min(1, cavity * (1 - Math.max(0, grain.pit - 0.72) * 0.35));
   const roughness = Math.min(
     0.98,
-    0.72 + weather * 0.16 + (inJoint ? 0.12 : 0) + mossPatch * 0.08 - fine * 0.05,
+    0.74 + grain.weather * 0.14 + jointDarken * 0.1 + moss * 0.06 - grain.fine * 0.04,
   );
-
   return {
     albedoR: Math.max(0, Math.min(255, r)),
     albedoG: Math.max(0, Math.min(255, g)),
@@ -147,95 +131,226 @@ function sampleKhmerSandstone(x: number, y: number): StoneSample {
     height,
     roughness,
     ao,
-    moss: mossPatch,
   };
 }
 
+function sampleDressed(x: number, y: number, metersPerTile: number): StoneSample {
+  const u = (x / MAP_SIZE) * metersPerTile;
+  const v = (y / MAP_SIZE) * metersPerTile;
+  const grain = sampleGrain(u, v);
+  const height =
+    0.54 +
+    grain.grain * 0.14 +
+    grain.fine * 0.08 -
+    Math.max(0, grain.pit - 0.66) * 0.12;
+  return paintStone(grain, height, 0, 0.45);
+}
+
+function sampleAshlar(x: number, y: number, metersPerTile: number): StoneSample {
+  const u = (x / MAP_SIZE) * metersPerTile;
+  const v = (y / MAP_SIZE) * metersPerTile;
+  const grain = sampleGrain(u * 1.15, v * 1.15);
+  const courseH = 0.5;
+  const course = Math.floor(v / courseH);
+  const courseV = v / courseH - course;
+  const blockW = 0.86 + hash2(course * 3.1, 2.7) * 0.16;
+  const offset = (course % 2) * blockW * 0.5;
+  const blockU = (u + offset) / blockW;
+  const localU = blockU - Math.floor(blockU);
+  const jointU = Math.min(localU, 1 - localU) * blockW;
+  const jointV = Math.min(courseV, 1 - courseV) * courseH;
+  const joint = Math.min(jointU / 0.012, jointV / 0.01);
+  const inJoint = joint < 1;
+  const jointDarken = inJoint ? (1 - joint) * 0.16 : 0;
+  const height =
+    0.56 +
+    grain.grain * 0.12 +
+    grain.fine * 0.07 -
+    (inJoint ? (1 - joint) * 0.18 : 0) -
+    Math.max(0, grain.pit - 0.66) * 0.1;
+  return paintStone(grain, height, jointDarken, inJoint ? 0.9 : 0.4);
+}
+
+function sampleFloor(x: number, y: number, metersPerTile: number): StoneSample {
+  const u = (x / MAP_SIZE) * metersPerTile;
+  const v = (y / MAP_SIZE) * metersPerTile;
+  const grain = sampleGrain(u * 1.3, v * 1.3);
+  const wear = fbm(u * 3.2, v * 3.2, 4);
+  const height =
+    0.5 + grain.grain * 0.1 + grain.fine * 0.06 - wear * 0.08 - Math.max(0, grain.pit - 0.6) * 0.1;
+  const sample = paintStone(grain, height, 0.04 + wear * 0.05, 0.55);
+  sample.albedoR *= 0.92;
+  sample.albedoG *= 0.91;
+  sample.albedoB *= 0.88;
+  sample.roughness = Math.min(0.99, sample.roughness + 0.04);
+  return sample;
+}
+
 export interface SandstonePbrMaps {
-  map: CanvasTexture;
-  normalMap: CanvasTexture;
-  roughnessMap: CanvasTexture;
-  aoMap: CanvasTexture;
+  dressedMap: CanvasTexture;
+  dressedNormalMap: CanvasTexture;
+  dressedRoughnessMap: CanvasTexture;
+  dressedAoMap: CanvasTexture;
+  ashlarMap: CanvasTexture;
+  ashlarNormalMap: CanvasTexture;
+  ashlarRoughnessMap: CanvasTexture;
+  ashlarAoMap: CanvasTexture;
+  floorMap: CanvasTexture;
+  floorNormalMap: CanvasTexture;
+  floorRoughnessMap: CanvasTexture;
+  floorAoMap: CanvasTexture;
   reliefMap: CanvasTexture;
   reliefNormalMap: CanvasTexture;
   dispose: () => void;
 }
 
-export function createSandstonePbrMaps(): SandstonePbrMaps {
-  const albedo = makeCanvas();
-  const normal = makeCanvas();
-  const roughness = makeCanvas();
-  const ao = makeCanvas();
-  const relief = makeCanvas();
-  const reliefNormal = makeCanvas();
-
-  const heights = new Float32Array(MAP_SIZE * MAP_SIZE);
-  const reliefHeights = new Float32Array(MAP_SIZE * MAP_SIZE);
-
+function writeMaps(
+  sampleAt: (x: number, y: number) => StoneSample,
+  albedo: ReturnType<typeof makeCanvas>,
+  roughness: ReturnType<typeof makeCanvas>,
+  ao: ReturnType<typeof makeCanvas>,
+  heights: Float32Array,
+): void {
   for (let y = 0; y < MAP_SIZE; y += 1) {
     for (let x = 0; x < MAP_SIZE; x += 1) {
-      const sample = sampleKhmerSandstone(x, y);
+      const sample = sampleAt(x, y);
       const i = (y * MAP_SIZE + x) * 4;
       heights[y * MAP_SIZE + x] = sample.height;
-
       albedo.image.data[i] = Math.round(sample.albedoR);
       albedo.image.data[i + 1] = Math.round(sample.albedoG);
       albedo.image.data[i + 2] = Math.round(sample.albedoB);
       albedo.image.data[i + 3] = 255;
-
       const rough = Math.round(sample.roughness * 255);
       roughness.image.data[i] = rough;
       roughness.image.data[i + 1] = rough;
       roughness.image.data[i + 2] = rough;
       roughness.image.data[i + 3] = 255;
-
       const occ = Math.round(sample.ao * 255);
       ao.image.data[i] = occ;
       ao.image.data[i + 1] = occ;
       ao.image.data[i + 2] = occ;
       ao.image.data[i + 3] = 255;
+    }
+  }
+}
 
+export function createSandstonePbrMaps(): SandstonePbrMaps {
+  const dressedAlbedo = makeCanvas();
+  const dressedNormal = makeCanvas();
+  const dressedRough = makeCanvas();
+  const dressedAo = makeCanvas();
+  const ashlarAlbedo = makeCanvas();
+  const ashlarNormal = makeCanvas();
+  const ashlarRough = makeCanvas();
+  const ashlarAo = makeCanvas();
+  const floorAlbedo = makeCanvas();
+  const floorNormal = makeCanvas();
+  const floorRough = makeCanvas();
+  const floorAo = makeCanvas();
+  const relief = makeCanvas();
+  const reliefNormal = makeCanvas();
+
+  const dressedHeights = new Float32Array(MAP_SIZE * MAP_SIZE);
+  const ashlarHeights = new Float32Array(MAP_SIZE * MAP_SIZE);
+  const floorHeights = new Float32Array(MAP_SIZE * MAP_SIZE);
+  const reliefHeights = new Float32Array(MAP_SIZE * MAP_SIZE);
+
+  writeMaps(
+    (x, y) => sampleDressed(x, y, 0.92),
+    dressedAlbedo,
+    dressedRough,
+    dressedAo,
+    dressedHeights,
+  );
+  writeMaps(
+    (x, y) => sampleAshlar(x, y, 2.4),
+    ashlarAlbedo,
+    ashlarRough,
+    ashlarAo,
+    ashlarHeights,
+  );
+  writeMaps(
+    (x, y) => sampleFloor(x, y, 1.8),
+    floorAlbedo,
+    floorRough,
+    floorAo,
+    floorHeights,
+  );
+
+  for (let y = 0; y < MAP_SIZE; y += 1) {
+    for (let x = 0; x < MAP_SIZE; x += 1) {
+      const sample = sampleAshlar(x, y, 2.4);
+      const i = (y * MAP_SIZE + x) * 4;
       const u = x / MAP_SIZE;
       const v = y / MAP_SIZE;
-      const scroll = Math.sin(u * Math.PI * 8) * Math.sin(v * Math.PI * 5);
+      const scroll = Math.sin(u * Math.PI * 10) * Math.sin(v * Math.PI * 6);
       const lotus =
-        Math.max(0, 1 - Math.hypot((u * 6) % 1 - 0.5, (v * 4) % 1 - 0.5) * 2.4);
-      const figureBand = v > 0.18 && v < 0.82 ? 1 : 0.25;
+        Math.max(0, 1 - Math.hypot((u * 7) % 1 - 0.5, (v * 5) % 1 - 0.5) * 2.2);
+      const figureBand = v > 0.16 && v < 0.84 ? 1 : 0.28;
       const carve =
-        sample.height * 0.45 +
-        figureBand * (0.18 + lotus * 0.42 + Math.max(0, scroll) * 0.16);
+        sample.height * 0.4 +
+        figureBand * (0.2 + lotus * 0.46 + Math.max(0, scroll) * 0.18);
       reliefHeights[y * MAP_SIZE + x] = carve;
-
-      const shade = 0.72 + carve * 0.38;
-      relief.image.data[i] = Math.round(sample.albedoR * shade * 0.92);
-      relief.image.data[i + 1] = Math.round(sample.albedoG * shade * 0.9);
-      relief.image.data[i + 2] = Math.round(sample.albedoB * shade * 0.86);
+      const shade = 0.7 + carve * 0.4;
+      relief.image.data[i] = Math.round(sample.albedoR * shade * 0.94);
+      relief.image.data[i + 1] = Math.round(sample.albedoG * shade * 0.92);
+      relief.image.data[i + 2] = Math.round(sample.albedoB * shade * 0.88);
       relief.image.data[i + 3] = 255;
     }
   }
 
-  writeNormalMap(normal.image, heights, 3.4);
-  writeNormalMap(reliefNormal.image, reliefHeights, 5.2);
+  writeNormalMap(dressedNormal.image, dressedHeights, 2.6);
+  writeNormalMap(ashlarNormal.image, ashlarHeights, 3.1);
+  writeNormalMap(floorNormal.image, floorHeights, 2.4);
+  writeNormalMap(reliefNormal.image, reliefHeights, 5.4);
 
-  albedo.ctx.putImageData(albedo.image, 0, 0);
-  normal.ctx.putImageData(normal.image, 0, 0);
-  roughness.ctx.putImageData(roughness.image, 0, 0);
-  ao.ctx.putImageData(ao.image, 0, 0);
-  relief.ctx.putImageData(relief.image, 0, 0);
-  reliefNormal.ctx.putImageData(reliefNormal.image, 0, 0);
+  for (const canvas of [
+    dressedAlbedo,
+    dressedNormal,
+    dressedRough,
+    dressedAo,
+    ashlarAlbedo,
+    ashlarNormal,
+    ashlarRough,
+    ashlarAo,
+    floorAlbedo,
+    floorNormal,
+    floorRough,
+    floorAo,
+    relief,
+    reliefNormal,
+  ]) {
+    canvas.ctx.putImageData(canvas.image, 0, 0);
+  }
 
   const maps: SandstonePbrMaps = {
-    map: finishTexture(albedo.canvas, true),
-    normalMap: finishTexture(normal.canvas, false),
-    roughnessMap: finishTexture(roughness.canvas, false),
-    aoMap: finishTexture(ao.canvas, false),
+    dressedMap: finishTexture(dressedAlbedo.canvas, true),
+    dressedNormalMap: finishTexture(dressedNormal.canvas, false),
+    dressedRoughnessMap: finishTexture(dressedRough.canvas, false),
+    dressedAoMap: finishTexture(dressedAo.canvas, false),
+    ashlarMap: finishTexture(ashlarAlbedo.canvas, true),
+    ashlarNormalMap: finishTexture(ashlarNormal.canvas, false),
+    ashlarRoughnessMap: finishTexture(ashlarRough.canvas, false),
+    ashlarAoMap: finishTexture(ashlarAo.canvas, false),
+    floorMap: finishTexture(floorAlbedo.canvas, true),
+    floorNormalMap: finishTexture(floorNormal.canvas, false),
+    floorRoughnessMap: finishTexture(floorRough.canvas, false),
+    floorAoMap: finishTexture(floorAo.canvas, false),
     reliefMap: finishTexture(relief.canvas, true),
     reliefNormalMap: finishTexture(reliefNormal.canvas, false),
     dispose: () => {
-      maps.map.dispose();
-      maps.normalMap.dispose();
-      maps.roughnessMap.dispose();
-      maps.aoMap.dispose();
+      maps.dressedMap.dispose();
+      maps.dressedNormalMap.dispose();
+      maps.dressedRoughnessMap.dispose();
+      maps.dressedAoMap.dispose();
+      maps.ashlarMap.dispose();
+      maps.ashlarNormalMap.dispose();
+      maps.ashlarRoughnessMap.dispose();
+      maps.ashlarAoMap.dispose();
+      maps.floorMap.dispose();
+      maps.floorNormalMap.dispose();
+      maps.floorRoughnessMap.dispose();
+      maps.floorAoMap.dispose();
       maps.reliefMap.dispose();
       maps.reliefNormalMap.dispose();
     },
@@ -268,7 +383,9 @@ function writeNormalMap(
 
 export interface GalleryPbrMaterials {
   stone: MeshStandardMaterial;
+  dressed: MeshStandardMaterial;
   stoneDark: MeshStandardMaterial;
+  floor: MeshStandardMaterial;
   relief: MeshStandardMaterial;
   roof: MeshStandardMaterial;
   maps: SandstonePbrMaps;
@@ -277,26 +394,29 @@ export interface GalleryPbrMaterials {
 
 function applyMaps(
   material: MeshStandardMaterial,
-  maps: SandstonePbrMaps,
+  albedo: CanvasTexture,
+  normal: CanvasTexture,
+  rough: CanvasTexture,
+  occ: CanvasTexture,
   repeat: number,
-  relief = false,
+  normalScale: number,
 ): void {
-  const albedo = (relief ? maps.reliefMap : maps.map).clone();
-  const normal = (relief ? maps.reliefNormalMap : maps.normalMap).clone();
-  const rough = maps.roughnessMap.clone();
-  const occ = maps.aoMap.clone();
-  for (const texture of [albedo, normal, rough, occ]) {
+  const map = albedo.clone();
+  const nrm = normal.clone();
+  const roughness = rough.clone();
+  const ao = occ.clone();
+  for (const texture of [map, nrm, roughness, ao]) {
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.repeat.set(repeat, repeat);
     texture.needsUpdate = true;
   }
-  material.map = albedo;
-  material.normalMap = normal;
-  material.roughnessMap = rough;
-  material.aoMap = occ;
-  material.normalScale.set(relief ? 1.35 : 1.05, relief ? 1.35 : 1.05);
-  material.aoMapIntensity = 0.85;
+  material.map = map;
+  material.normalMap = nrm;
+  material.roughnessMap = roughness;
+  material.aoMap = ao;
+  material.normalScale.set(normalScale, normalScale);
+  material.aoMapIntensity = 0.78;
 }
 
 export function createGalleryPbrMaterials(): GalleryPbrMaterials {
@@ -310,17 +430,69 @@ export function createGalleryPbrMaterials(): GalleryPbrMaterials {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  applyMaps(stone, maps, 1.6);
+  applyMaps(
+    stone,
+    maps.ashlarMap,
+    maps.ashlarNormalMap,
+    maps.ashlarRoughnessMap,
+    maps.ashlarAoMap,
+    1 / 2.4,
+    0.95,
+  );
+
+  const dressed = new MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  applyMaps(
+    dressed,
+    maps.dressedMap,
+    maps.dressedNormalMap,
+    maps.dressedRoughnessMap,
+    maps.dressedAoMap,
+    1 / 0.92,
+    1.15,
+  );
 
   const stoneDark = new MeshStandardMaterial({
-    color: 0xd8c4a4,
+    color: 0xe2d0b4,
     roughness: 0.94,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  applyMaps(stoneDark, maps, 1.8);
+  applyMaps(
+    stoneDark,
+    maps.ashlarMap,
+    maps.ashlarNormalMap,
+    maps.ashlarRoughnessMap,
+    maps.ashlarAoMap,
+    1 / 2.4,
+    0.9,
+  );
+
+  const floor = new MeshStandardMaterial({
+    color: 0xf0e2cc,
+    roughness: 0.95,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  applyMaps(
+    floor,
+    maps.floorMap,
+    maps.floorNormalMap,
+    maps.floorRoughnessMap,
+    maps.floorAoMap,
+    1 / 1.8,
+    0.85,
+  );
 
   const relief = new MeshStandardMaterial({
     color: 0xffffff,
@@ -330,27 +502,45 @@ export function createGalleryPbrMaterials(): GalleryPbrMaterials {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  applyMaps(relief, maps, 1.15, true);
+  applyMaps(
+    relief,
+    maps.reliefMap,
+    maps.reliefNormalMap,
+    maps.ashlarRoughnessMap,
+    maps.ashlarAoMap,
+    1 / 2.4,
+    1.4,
+  );
 
   const roof = new MeshStandardMaterial({
-    color: 0xe6d3b0,
-    roughness: 0.82,
+    color: 0xead8ba,
+    roughness: 0.84,
     metalness: 0.03,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  applyMaps(roof, maps, 2.2);
+  applyMaps(
+    roof,
+    maps.dressedMap,
+    maps.dressedNormalMap,
+    maps.dressedRoughnessMap,
+    maps.dressedAoMap,
+    1 / 0.92,
+    0.8,
+  );
 
   return {
     stone,
+    dressed,
     stoneDark,
+    floor,
     relief,
     roof,
     maps,
     dispose: () => {
       const textures: Texture[] = [];
-      for (const material of [stone, stoneDark, relief, roof]) {
+      for (const material of [stone, dressed, stoneDark, floor, relief, roof]) {
         if (material.map) textures.push(material.map);
         if (material.normalMap) textures.push(material.normalMap);
         if (material.roughnessMap) textures.push(material.roughnessMap);

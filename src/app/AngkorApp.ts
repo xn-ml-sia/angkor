@@ -99,7 +99,7 @@ export class AngkorApp {
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = Math.PI * 0.58;
+    this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.minDistance = 0.55;
     this.controls.maxDistance = 12000;
     this.controls.screenSpacePanning = false;
@@ -153,7 +153,7 @@ export class AngkorApp {
   }
 
   private readonly tick = (time: number) => {
-    const dt = Math.min(0.05, (time - this.lastTime) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
     this.lastTime = time;
 
     this.updateTween(dt);
@@ -338,9 +338,10 @@ export class AngkorApp {
     setGalleryShadowFrustum(this.lights.sun);
     setGalleryFill(this.lights);
     this.lights.sun.target.position.set(origin.x, origin.y + 1.4, origin.z);
-    // Golden-hour sun west-southwest of the west-facing windows so light
-    // rakes through the balusters and lays parallel bars on the floor.
-    this.lights.sun.position.set(origin.x + 16, origin.y + 5.6, origin.z - 14);
+    // Golden-hour sun west-southwest of the west-facing windows. Elevation is
+    // high enough for baluster bars to land on the floor, and low enough to
+    // rake the same bars across the inner gallery wall.
+    this.lights.sun.position.set(origin.x + 12.2, origin.y + 7.6, origin.z - 10.4);
     this.lights.courtyardBacklight.target.position.set(
       origin.x,
       origin.y + 1.6,

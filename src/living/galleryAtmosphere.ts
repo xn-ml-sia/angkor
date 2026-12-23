@@ -78,19 +78,19 @@ export function createGalleryAtmosphere(origin: Vector3): GalleryAtmosphere {
   group.name = "gallery-atmosphere";
   const worldOrigin = origin.clone();
 
-  const dustCount = 420;
-  const smokeCount = 140;
+  const dustCount = 520;
+  const smokeCount = 150;
   const sprite = makeSpriteTexture();
-  const dust = makePoints(dustCount, new Color(0xffe2b0), 0.07, 0.82, sprite);
+  const dust = makePoints(dustCount, new Color(0xffe2b0), 0.055, 0.9, sprite);
   const smoke = makePoints(
     smokeCount,
-    new Color(0xd8cbb8),
-    0.32,
-    0.78,
+    new Color(0xe6dccb),
+    0.26,
+    0.7,
     sprite,
     NormalBlending,
   );
-  const dishLocal = new Vector3(1.32, 1.08, -1.575);
+  const dishLocal = new Vector3(1.22, 1.2, -1.575);
   group.add(dust.points, smoke.points);
 
   const dustParticles: DriftParticle[] = [];
@@ -99,9 +99,9 @@ export function createGalleryAtmosphere(origin: Vector3): GalleryAtmosphere {
   const resetDust = (particle: DriftParticle, index: number) => {
     const shaft = index % 4;
     particle.position.set(
-      1.05 + (shaft % 2) * 0.18 + (Math.random() - 0.5) * 0.35,
-      0.7 + Math.random() * 1.8,
-      -4.6 + shaft * 3.05 + (Math.random() - 0.5) * 0.7,
+      1.12 + (shaft % 2) * 0.12 + (Math.random() - 0.5) * 0.28,
+      0.85 + Math.random() * 1.7,
+      -4.725 + shaft * 3.15 + (Math.random() - 0.5) * 0.55,
     );
     particle.velocity.set(0, 0, 0);
     particle.seed = Math.random() * 20;
@@ -115,10 +115,10 @@ export function createGalleryAtmosphere(origin: Vector3): GalleryAtmosphere {
       dishLocal.y,
       dishLocal.z + (Math.random() - 0.5) * 0.04,
     );
-    particle.velocity.set(0, 0.12 + Math.random() * 0.08, 0);
+    particle.velocity.set(0, 0.22 + Math.random() * 0.12, 0);
     particle.seed = Math.random() * 12;
     particle.life = 0;
-    particle.maxLife = 2.4 + Math.random() * 1.6;
+    particle.maxLife = 3.1 + Math.random() * 1.8;
   };
 
   for (let i = 0; i < dustCount; i += 1) {
@@ -180,6 +180,7 @@ export function createGalleryAtmosphere(origin: Vector3): GalleryAtmosphere {
         particle.position.addScaledVector(particle.velocity, dt * 8);
         particle.position.y += dt * 0.04;
         if (
+          particle.life < 0 ||
           particle.life > particle.maxLife ||
           particle.position.y > 3.1 ||
           Math.abs(particle.position.x) > 2.4
@@ -192,14 +193,20 @@ export function createGalleryAtmosphere(origin: Vector3): GalleryAtmosphere {
         particle.life += dt;
         world.copy(worldOrigin).add(particle.position);
         const breeze = wind.sample(world);
-        const rise = 0.22 + particle.life * 0.04;
-        particle.velocity.x += breeze.x * 0.55 * dt;
-        particle.velocity.z += breeze.z * 0.55 * dt;
+        const rise = 0.28 + particle.life * 0.05;
+        particle.velocity.x += breeze.x * 0.48 * dt;
+        particle.velocity.z += breeze.z * 0.48 * dt;
         particle.velocity.y += rise * dt;
-        particle.velocity.x += Math.sin(time * 1.6 + particle.seed) * 0.04 * dt;
+        particle.velocity.x += Math.sin(time * 1.6 + particle.seed) * 0.05 * dt;
         particle.position.addScaledVector(particle.velocity, dt * 6);
         particle.velocity.multiplyScalar(0.96);
-        if (particle.life > particle.maxLife || particle.position.y > 2.7) {
+        if (
+          particle.life < 0 ||
+          particle.life > particle.maxLife ||
+          particle.position.y > 3.05 ||
+          Math.abs(particle.position.x - dishLocal.x) > 1.4 ||
+          Math.abs(particle.position.z - dishLocal.z) > 1.4
+        ) {
           resetSmoke(particle);
         }
       }

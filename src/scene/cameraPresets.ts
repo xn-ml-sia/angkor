@@ -74,27 +74,27 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
     id: "baluster-gallery",
     label: "Baluster Gallery",
     position: new Vector3(
-      galleryOrigin.x - 0.15,
+      galleryOrigin.x - 0.12,
       galleryOrigin.y + 1.52,
-      galleryOrigin.z - 5.45,
+      galleryOrigin.z - 4.45,
     ),
     target: new Vector3(
-      galleryOrigin.x + 0.85,
-      galleryOrigin.y + 2.35,
-      galleryOrigin.z + 2.4,
+      galleryOrigin.x + 0.7,
+      galleryOrigin.y + 2.2,
+      galleryOrigin.z + 2.55,
     ),
   },
   "baluster-detail": {
     id: "baluster-detail",
     label: "Baluster Detail",
     position: new Vector3(
-      galleryOrigin.x - 0.72,
-      galleryOrigin.y + 1.48,
-      galleryOrigin.z - 3.35,
+      galleryOrigin.x - 0.62,
+      galleryOrigin.y + 1.5,
+      galleryOrigin.z - 3.08,
     ),
     target: new Vector3(
-      galleryOrigin.x + 1.28,
-      galleryOrigin.y + 1.52,
+      galleryOrigin.x + 1.24,
+      galleryOrigin.y + 1.46,
       galleryOrigin.z - 1.55,
     ),
   },
@@ -114,7 +114,7 @@ export function syncPresetElevations(groundY: number, waterY: number): void {
   CAMERA_PRESETS["reflection-pond"].target.y = groundY + 18;
   const galleryFloor = groundY + 2.2;
   CAMERA_PRESETS["baluster-gallery"].position.y = galleryFloor + 1.52;
-  CAMERA_PRESETS["baluster-gallery"].target.y = galleryFloor + 2.35;
-  CAMERA_PRESETS["baluster-detail"].position.y = galleryFloor + 1.48;
-  CAMERA_PRESETS["baluster-detail"].target.y = galleryFloor + 1.52;
+  CAMERA_PRESETS["baluster-gallery"].target.y = galleryFloor + 2.2;
+  CAMERA_PRESETS["baluster-detail"].position.y = galleryFloor + 1.5;
+  CAMERA_PRESETS["baluster-detail"].target.y = galleryFloor + 1.46;
 }
