@@ -17,14 +17,18 @@ Discover it from the HUD **Living Courtyard** preset. Hold **Shift** and drag, o
 - Subtle animated shimmer on the ponds and western moat water plane
 - Discover it from the HUD **Reflection Pond** preset
 
+## Step 3 — Baluster gallery
+
+- Sunlit dust motes drifting through the western-gallery window shafts
+- A thin incense curl rising from a carved offering dish on the sill, bending when the shared wind field gusts or reverses
+- Discover it from the HUD **Baluster Gallery** and **Baluster Detail** presets. Use **Reverse wind** or Shift-drag a gust to see the smoke lean.
+
 ## Later Phase 1 moments
 
 These are planned, not yet built:
 
 1. **Lotus ripples on the moat** — pointer or breeze wakes expanding rings across the western moat water, with lotus pads lagging a beat behind the ripple front.
-2. **Incense curls in the galleries** — thin smoke ribbons that bend with the shared wind field and catch warm gallery light.
-3. **Swifts circling the five towers** — a small flock that rides thermals around the quincunx, scattering when the camera or a gust approaches.
-4. **Sunlit dust motes** — sparse particles in low sun shafts along the causeway and cruciform galleries, brightening only when backlit.
+2. **Swifts circling the five towers** — a small flock that rides thermals around the quincunx, scattering when the camera or a gust approaches.
 
 ## Rules
 

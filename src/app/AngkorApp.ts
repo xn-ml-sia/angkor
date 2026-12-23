@@ -10,6 +10,10 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  createGalleryAtmosphere,
+  type GalleryAtmosphere,
+} from "../living/galleryAtmosphere";
 import { createLivingCourtyard, type LivingCourtyard } from "../living/livingCourtyard";
 import { WindField } from "../living/windField";
 import {
@@ -22,7 +26,15 @@ import {
   syncPresetElevations,
   type CameraPresetId,
 } from "../scene/cameraPresets";
-import { addSceneLights, applyAtmosphere } from "../scene/lighting";
+import {
+  addSceneLights,
+  applyAtmosphere,
+  setGalleryShadowFrustum,
+  setGalleryFill,
+  setTempleFill,
+  setTempleShadowFrustum,
+  setTempleSunAppearance,
+} from "../scene/lighting";
 import { CAMERA_FAR, CAMERA_NEAR } from "../tiles/tilesetInspection";
 import { createAngkorTileset, type AngkorTileset } from "../tiles/createTileset";
 import { mountHud, type HudHandles } from "../ui/hud";
@@ -47,6 +59,7 @@ export class AngkorApp {
   private readonly wind = new WindField();
   private readonly courtyard: LivingCourtyard;
   private readonly reconstruction: ReconstructionLayer;
+  private readonly galleryAir: GalleryAtmosphere;
   private readonly lights: ReturnType<typeof addSceneLights>;
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
@@ -87,7 +100,7 @@ export class AngkorApp {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.58;
-    this.controls.minDistance = 2.5;
+    this.controls.minDistance = 0.55;
     this.controls.maxDistance = 12000;
     this.controls.screenSpacePanning = false;
 
@@ -99,6 +112,8 @@ export class AngkorApp {
     this.scene.add(this.courtyard.group);
     this.reconstruction = createReconstructionLayer();
     this.scene.add(this.reconstruction.group);
+    this.galleryAir = createGalleryAtmosphere(this.reconstruction.gallery.origin);
+    this.scene.add(this.galleryAir.group);
     this.aimTempleLights();
 
     this.hud = mountHud(hudRoot, {
@@ -146,6 +161,9 @@ export class AngkorApp {
     this.wind.update(dt);
     this.courtyard.update(dt, this.wind);
     this.reconstruction.update(time / 1000);
+    this.galleryAir.setOrigin(this.reconstruction.gallery.origin);
+    this.galleryAir.update(dt, this.wind, time / 1000);
+    this.galleryAir.group.visible = this.reconstruction.gallery.group.visible;
     this.tileset.update(this.camera, this.renderer);
     this.renderer.render(this.scene, this.camera);
 
@@ -176,12 +194,12 @@ export class AngkorApp {
           this.reconstruction.groundY,
           this.reconstruction.waterY,
         );
-        this.syncActivePresetElevation(firstReconstructionSnap);
-        if (this.activePreset === "living-courtyard") {
-          this.aimCourtyardLights();
-        } else {
-          this.aimTempleLights();
-        }
+        this.syncActivePresetElevation(
+          firstReconstructionSnap ||
+            this.activePreset === "baluster-gallery" ||
+            this.activePreset === "baluster-detail",
+        );
+        this.aimActiveLights();
       }
     }
 
@@ -202,10 +220,8 @@ export class AngkorApp {
     if (id === "living-courtyard") {
       this.gustMode = true;
       this.hud.setGustMode(true);
-      this.aimCourtyardLights();
-    } else {
-      this.aimTempleLights();
     }
+    this.aimActiveLights();
 
     if (!animate) {
       this.camera.position.copy(preset.position);
@@ -277,9 +293,28 @@ export class AngkorApp {
     }
   }
 
+  private aimActiveLights(): void {
+    if (this.activePreset === "living-courtyard") {
+      this.aimCourtyardLights();
+      return;
+    }
+    if (
+      this.activePreset === "baluster-gallery" ||
+      this.activePreset === "baluster-detail"
+    ) {
+      this.aimGalleryLights();
+      return;
+    }
+    this.aimTempleLights();
+  }
+
   private aimTempleLights(): void {
     const sanctuary = CAMERA_PRESETS["central-sanctuary"].target;
     const ground = this.reconstruction.groundY;
+    setTempleSunAppearance(this.lights.sun);
+    setTempleShadowFrustum(this.lights.sun);
+    setTempleFill(this.lights);
+    this.lights.courtyardBacklight.intensity = 1.15;
     this.lights.sun.target.position.set(sanctuary.x, ground, sanctuary.z);
     this.lights.sun.position.set(
       sanctuary.x - 180,
@@ -298,8 +333,33 @@ export class AngkorApp {
     );
   }
 
+  private aimGalleryLights(): void {
+    const origin = this.reconstruction.gallery.origin;
+    setGalleryShadowFrustum(this.lights.sun);
+    setGalleryFill(this.lights);
+    this.lights.sun.target.position.set(origin.x, origin.y + 1.4, origin.z);
+    // Golden-hour sun west-southwest of the west-facing windows so light
+    // rakes through the balusters and lays parallel bars on the floor.
+    this.lights.sun.position.set(origin.x + 16, origin.y + 5.6, origin.z - 14);
+    this.lights.courtyardBacklight.target.position.set(
+      origin.x,
+      origin.y + 1.6,
+      origin.z,
+    );
+    this.lights.courtyardBacklight.position.set(
+      origin.x - 4,
+      origin.y + 3.2,
+      origin.z + 5,
+    );
+    this.lights.sun.shadow.camera.updateProjectionMatrix();
+  }
+
   private aimCourtyardLights(): void {
     const { origin } = this.courtyard;
+    setTempleSunAppearance(this.lights.sun);
+    setTempleShadowFrustum(this.lights.sun);
+    setTempleFill(this.lights);
+    this.lights.courtyardBacklight.intensity = 1.15;
     this.lights.sun.target.position.copy(origin);
     this.lights.sun.position.set(origin.x - 14, origin.y + 22, origin.z + 10);
     this.lights.courtyardBacklight.target.position.copy(origin);
@@ -403,6 +463,7 @@ export class AngkorApp {
         courtyard: this.courtyard.origin.toArray(),
         courtyardSnapped: this.courtyardSnapped,
         reconstructionSnapped: this.reconstructionSnapped,
+        gallery: this.reconstruction.gallery.origin.toArray(),
         groundY: this.reconstruction.groundY,
         waterY: this.reconstruction.waterY,
         layerMode: this.reconstruction.getMode(),
