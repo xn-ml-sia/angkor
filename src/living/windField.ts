@@ -32,6 +32,10 @@ export class WindField {
   private readonly gusts: GustStroke[] = [];
   private reverseBlend = 1;
 
+  setTime(time: number): void {
+    this.time = time;
+  }
+
   update(dt: number): void {
     this.time += dt;
     this.reverseBlend = Math.min(1, this.reverseBlend + dt * 1.35);

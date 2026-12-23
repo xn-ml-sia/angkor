@@ -64,7 +64,6 @@ export function createTempleMassing(kitMaterials: KitMaterials): TempleMassing {
   const towers = new Group();
   towers.name = "quincunx-towers";
   const sanctuary = landmarkScenePosition("centralSanctuary");
-  const towerRoot = new Group();
   const central = createPrasatTower({
     name: "central-prasat",
     heightM: centralTowerHeight,
@@ -72,7 +71,7 @@ export function createTempleMassing(kitMaterials: KitMaterials): TempleMassing {
     materials: kitMaterials,
   });
   central.position.set(sanctuary.x, bakanH, sanctuary.z);
-  towerRoot.add(central);
+  towers.add(central);
 
   const cornerHalf = 6.35;
   for (const [name, anchor] of Object.entries(CORNER_TOWER_ANCHORS)) {
@@ -84,11 +83,8 @@ export function createTempleMassing(kitMaterials: KitMaterials): TempleMassing {
       materials: kitMaterials,
     });
     tower.position.set(position.x, bakanH, position.z);
-    towerRoot.add(tower);
+    towers.add(tower);
   }
-  const mergedTowers = mergeObjectByMaterial(towerRoot, "merged-prasat-towers");
-  disposeObjectGeometries(towerRoot);
-  towers.add(mergedTowers);
   group.add(towers);
 
   const westGate = landmarkScenePosition("westGate");

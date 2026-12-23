@@ -52,6 +52,10 @@ import { createAngkorTileset, type AngkorTileset } from "../tiles/createTileset"
 import { mountHud, type HudHandles } from "../ui/hud";
 import { mountTempleDrawer } from "../ui/templeDrawer";
 import { mountTempleLabels, type TempleLabels } from "../ui/templeLabels";
+import { FilmDirector } from "../film/director";
+import { mountFilmHud, type FilmHudHandles } from "../film/filmHud";
+import { createFilmScore, type FilmScore } from "../film/score";
+import { FILM_DURATION, FILM_FPS } from "../film/constants";
 
 interface CameraTween {
   fromPosition: Vector3;
@@ -102,16 +106,31 @@ export class AngkorApp {
   private pullingCloth = false;
   private lastPointerWorld = new Vector3();
   private shiftHeld = false;
+  private readonly filmHud: FilmHudHandles;
+  private readonly filmScore: FilmScore;
+  private film: FilmDirector | null = null;
+  private filmMode = false;
+  private filmHeadless = false;
+  private filmPreview = false;
+  private filmBootTime = 0;
+  private filmEnterQueued = false;
+  private filmWaitStarted = 0;
+  private filmAutoplay = false;
+  private filmApiReady = false;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     this.canvas = canvas;
-    const capture = new URLSearchParams(window.location.search).has("capture");
+    const params = new URLSearchParams(window.location.search);
+    this.filmHeadless = params.get("headless") === "1";
+    this.filmPreview = params.get("preview") === "1";
+    this.filmBootTime = Number(params.get("t") ?? "0") || 0;
+    this.filmMode = params.get("mode") === "film";
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !this.filmHeadless,
       alpha: false,
       powerPreference: "high-performance",
-      preserveDrawingBuffer: capture,
+      preserveDrawingBuffer: this.filmHeadless,
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -171,7 +190,23 @@ export class AngkorApp {
           this.hud.setSoundEnabled(this.sound.enabled);
         });
       },
+      onFilmMode: () => this.enterFilmMode(0, true),
     });
+    this.filmHud = mountFilmHud(hudRoot, {
+      onPlayToggle: () => {
+        if (!this.film) return;
+        if (this.film.playing) this.film.pause();
+        else this.film.play();
+      },
+      onSeek: (timeSec) => this.film?.seek(timeSec),
+      onSoundToggle: (enabled) => {
+        void this.filmScore.setEnabled(enabled).then(() => {
+          this.filmHud.setSoundEnabled(this.filmScore.enabled);
+        });
+      },
+      onExit: () => this.exitFilmMode(),
+    });
+    this.filmScore = createFilmScore();
     this.labels = mountTempleLabels(hudRoot);
     mountTempleDrawer(hudRoot, (temple) => {
       this.labels.setSelected(temple.id);
@@ -193,6 +228,10 @@ export class AngkorApp {
     this.setLayerMode("lowpoly");
     this.setTimeOfDay("golden");
     this.applyPreset("overview", false);
+    this.exposeFilmApi();
+    if (this.filmMode) {
+      this.queueFilmEnter(this.filmBootTime, !this.filmHeadless);
+    }
     this.resize();
     window.addEventListener("resize", this.resize);
     window.addEventListener("keydown", this.onKeyDown);
@@ -220,6 +259,11 @@ export class AngkorApp {
   private readonly tick = (time: number) => {
     const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
     this.lastTime = time;
+
+    if (this.filmMode) {
+      this.tickFilm(dt);
+      return;
+    }
 
     this.updateTween();
     this.walkFly.update(dt, this.reconstruction.groundY, this.shiftHeld);
@@ -318,6 +362,217 @@ export class AngkorApp {
       );
     }
   };
+
+  private queueFilmEnter(startTime: number, autoplay: boolean): void {
+    this.filmMode = true;
+    this.filmBootTime = startTime;
+    this.filmAutoplay = autoplay;
+    this.filmEnterQueued = true;
+    this.filmWaitStarted = performance.now();
+    this.filmApiReady = false;
+    this.hud.setFilmMode(true);
+    this.filmHud.setVisible(true);
+    this.filmHud.setHeadless(this.filmHeadless);
+    this.controls.enabled = false;
+    this.setLayerMode("lowpoly");
+    this.labels.setVisible(false);
+    if (autoplay && !this.filmHeadless) {
+      this.filmHud.setPlaying(true);
+    }
+  }
+
+  private enterFilmMode(startTime: number, autoplay: boolean): void {
+    this.queueFilmEnter(startTime, autoplay);
+    this.tryStartFilm(autoplay);
+  }
+
+  private tryStartFilm(autoplay: boolean): void {
+    if (!this.filmEnterQueued) return;
+    const waited = performance.now() - this.filmWaitStarted;
+    if (!this.reconstructionSnapped && waited < (this.filmHeadless ? 20000 : 40000)) return;
+    this.filmEnterQueued = false;
+    this.film = new FilmDirector({
+      scene: this.scene,
+      camera: this.camera,
+      renderer: this.renderer,
+      reconstruction: this.reconstruction,
+      park: this.park,
+      courtyard: this.courtyard,
+      wind: this.wind,
+      lights: this.lights,
+      sky: this.sky,
+      hud: this.filmHud,
+      score: this.filmScore,
+      headless: this.filmHeadless,
+      preview: this.filmPreview,
+    });
+    this.film.enter(this.filmBootTime);
+    if (autoplay && !this.filmHeadless) this.film.play();
+    else this.film.pause();
+    this.filmApiReady = true;
+    this.exposeFilmApi();
+    if (this.filmHeadless) {
+      this.renderer.setAnimationLoop(null);
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private exitFilmMode(): void {
+    this.film?.exit();
+    this.film = null;
+    this.filmMode = false;
+    this.filmEnterQueued = false;
+    this.hud.setFilmMode(false);
+    this.filmHud.setVisible(false);
+    this.controls.enabled = true;
+    this.labels.setVisible(this.reconstruction.getMode() !== "tiles");
+    this.setTimeOfDay(this.timeOfDay);
+    this.applyPreset("overview", false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("mode");
+    url.searchParams.delete("headless");
+    url.searchParams.delete("preview");
+    url.searchParams.delete("t");
+    window.history.replaceState({}, "", url);
+  }
+
+  private tickFilm(dt: number): void {
+    this.handleTerrainSnap();
+    this.tryStartFilm(this.filmAutoplay);
+    const playDt = this.filmHeadless ? 0 : dt;
+    if (this.film) {
+      this.film.tick(this.film.playing ? playDt : 0);
+    }
+    this.lowpoly.update(this.wind);
+    this.swifts.update(this.film?.timeSec ?? 0, this.wind);
+    this.ripples.update(this.film?.timeSec ?? 0);
+    this.galleryAir.group.visible = false;
+    if (!this.filmHeadless || !this.reconstructionSnapped) {
+      this.tileset.update(this.camera, this.renderer);
+    }
+    this.renderer.shadowMap.enabled = !this.filmPreview;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private handleTerrainSnap(): void {
+    const telemetry = this.tileset.getTelemetry();
+    this.hud.setTelemetry(telemetry, this.camera.position.y);
+    if (
+      telemetry.loadedTiles > 4 &&
+      telemetry.loadedTiles !== this.lastSnapLoadedTiles
+    ) {
+      this.film?.restoreRest();
+      const snapped = this.courtyard.snapToTerrain(this.tileset.tiles.group);
+      if (snapped) {
+        const firstSnap = !this.courtyardSnapped;
+        this.courtyardSnapped = true;
+        this.lastSnapLoadedTiles = telemetry.loadedTiles;
+        this.syncCourtyardPreset(firstSnap);
+        this.groundPlane.constant = -this.courtyard.origin.y;
+      }
+
+      const reconstructionSnapped = this.reconstruction.snapToTerrain(
+        this.tileset.tiles.group,
+      );
+      if (reconstructionSnapped) {
+        const firstReconstructionSnap = !this.reconstructionSnapped;
+        this.reconstructionSnapped = true;
+        this.lastSnapLoadedTiles = telemetry.loadedTiles;
+        syncPresetElevations(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.lowpoly.setHeights(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.park.setHeights(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.swifts.setCenter(this.sanctuary, this.reconstruction.groundY);
+        this.ripples.setWaterY(this.reconstruction.waterY);
+        if (!this.filmMode) {
+          this.syncActivePresetElevation(
+            firstReconstructionSnap ||
+              this.activePreset === "baluster-gallery" ||
+              this.activePreset === "baluster-detail",
+          );
+          this.aimActiveLights();
+        } else if (this.film) {
+          this.film.enter(this.film.timeSec);
+        } else {
+          void firstReconstructionSnap;
+        }
+      }
+    }
+  }
+
+  private exposeFilmApi(): void {
+    const app = this;
+    const api = {
+      seek: (timeSec: number) => {
+        app.film?.seek(timeSec);
+        app.renderer.render(app.scene, app.camera);
+      },
+      capture: (timeSec?: number, mime = "image/png") => {
+        if (typeof timeSec === "number") app.film?.seek(timeSec);
+        app.renderer.render(app.scene, app.camera);
+        const source = app.canvas;
+        const out = document.createElement("canvas");
+        out.width = source.width;
+        out.height = source.height;
+        const ctx = out.getContext("2d");
+        if (!ctx) return source.toDataURL(mime, 0.86);
+        const title = document.querySelector<HTMLElement>("[data-film-title]");
+        const fade = document.querySelector<HTMLElement>("[data-film-fade]");
+        const titleOpacity = title ? Number(title.style.opacity || "0") : 0;
+        const fadeOpacity = fade ? Number(fade.style.opacity || "0") : 0;
+        if (titleOpacity <= 0.01 && fadeOpacity <= 0.01) {
+          return source.toDataURL(mime, 0.86);
+        }
+        ctx.drawImage(source, 0, 0);
+        if (titleOpacity > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = titleOpacity;
+          ctx.fillStyle = "#f7f1e6";
+          ctx.textAlign = "center";
+          ctx.font = `600 ${Math.round(out.width * 0.062)}px Cinzel, Georgia, serif`;
+          ctx.fillText("A N G K O R", out.width * 0.5, out.height * 0.46);
+          ctx.fillStyle = "#f0d3a0";
+          ctx.font = `500 ${Math.round(out.width * 0.016)}px Cinzel, Georgia, serif`;
+          ctx.fillText("THE KINGDOM OF STONE", out.width * 0.5, out.height * 0.52);
+          ctx.restore();
+        }
+        if (fadeOpacity > 0.01) {
+          ctx.fillStyle = `rgba(0,0,0,${fadeOpacity})`;
+          ctx.fillRect(0, 0, out.width, out.height);
+        }
+        return out.toDataURL(mime, 0.86);
+      },
+      duration: FILM_DURATION,
+      fps: FILM_FPS,
+      get ready() {
+        return app.filmApiReady;
+      },
+      debug: () => {
+        const direction = app.camera.getWorldDirection(new Vector3());
+        const tower = app.scene.getObjectByName("central-prasat");
+        const towerWorld = tower ? tower.getWorldPosition(new Vector3()).toArray() : null;
+        return {
+          timeSec: app.film?.timeSec ?? null,
+          camera: app.camera.position.toArray(),
+          quaternion: app.camera.quaternion.toArray(),
+          direction: direction.toArray(),
+          fov: app.camera.fov,
+          towerWorld,
+          templeVisible: app.reconstruction.group.visible,
+          snapped: app.reconstructionSnapped,
+        };
+      },
+    };
+    (window as Window & { __ANGKOR_FILM__?: typeof api }).__ANGKOR_FILM__ = api;
+  }
 
   private syncZoom() {
     const zoom = applyContinuousZoom(
@@ -632,6 +887,7 @@ export class AngkorApp {
     const height = window.innerHeight;
     this.camera.aspect = width / Math.max(height, 1);
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.filmHeadless ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
   };
 

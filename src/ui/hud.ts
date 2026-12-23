@@ -19,6 +19,7 @@ export interface HudHandles {
   setLayerMode: (mode: ReconstructionLayerMode) => void;
   setTimeOfDay: (id: TimeOfDayId) => void;
   setSoundEnabled: (enabled: boolean) => void;
+  setFilmMode: (enabled: boolean) => void;
 }
 
 export interface HudCallbacks {
@@ -29,6 +30,7 @@ export interface HudCallbacks {
   onLayerMode: (mode: ReconstructionLayerMode) => void;
   onTimeOfDay: (id: TimeOfDayId) => void;
   onSoundToggle: (enabled: boolean) => void;
+  onFilmMode: () => void;
 }
 
 const LAYER_MODES: Array<{ id: ReconstructionLayerMode; label: string }> = [
@@ -85,6 +87,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
         <p class="hud-hint">WASD / arrows walk or fly. Shift moves faster. Shift + drag sends a gust.</p>
         <button type="button" class="credits-open" data-sound>Sound Off</button>
         <button type="button" class="credits-open" data-reverse-wind>Reverse wind</button>
+        <button type="button" class="credits-open film-launch" data-film>Title Sequence (90s)</button>
         <button type="button" class="credits-open" data-credits-open>Credits &amp; Data Sources</button>
       </aside>
     </div>
@@ -141,6 +144,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
   root
     .querySelector("[data-reverse-wind]")
     ?.addEventListener("click", () => callbacks.onReverseWind());
+  root.querySelector("[data-film]")?.addEventListener("click", () => callbacks.onFilmMode());
 
   return {
     setActivePreset: (id) => {
@@ -176,6 +180,10 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     setSoundEnabled: (enabled) => {
       soundEnabled = enabled;
       if (soundButton) soundButton.textContent = enabled ? "Sound On" : "Sound Off";
+    },
+    setFilmMode: (enabled) => {
+      root.classList.toggle("is-film-mode", enabled);
+      document.body.classList.toggle("film-mode", enabled);
     },
   };
 }

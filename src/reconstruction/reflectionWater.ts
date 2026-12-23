@@ -68,6 +68,8 @@ export interface ReflectionWater {
   update: (time: number) => void;
   setAtmosphere: (waterColor: number, skyColor: number) => void;
   setVisible: (visible: boolean) => void;
+  setHeadlessQuality: () => void;
+  setPreviewQuality: () => void;
   dispose: () => void;
 }
 
@@ -206,6 +208,14 @@ export function createReflectionWater(): ReflectionWater {
     },
     setVisible: (visible) => {
       group.visible = visible;
+    },
+    setHeadlessQuality: () => {
+      south.visible = false;
+    },
+    setPreviewQuality: () => {
+      south.visible = false;
+      north.visible = false;
+      westernMoat.visible = false;
     },
     dispose: () => {
       for (const reflector of reflectors) {

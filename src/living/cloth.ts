@@ -29,6 +29,7 @@ interface Particle {
 export interface LivingCloth {
   mesh: Mesh;
   update: (dt: number, wind: WindField) => void;
+  reset: () => void;
   beginPull: (worldPoint: Vector3) => boolean;
   dragPull: (worldPoint: Vector3) => void;
   endPull: () => void;
@@ -40,6 +41,7 @@ export function createCloth(options: ClothOptions): LivingCloth {
   const yaw = options.yaw ?? 0;
   const worldOffset = options.worldOffset ?? new Vector3();
   const particles: Particle[] = [];
+  const restPositions: Vector3[] = [];
   const restX = width / (cols - 1);
   const restY = height / (rows - 1);
   const cos = Math.cos(yaw);
@@ -59,6 +61,7 @@ export function createCloth(options: ClothOptions): LivingCloth {
         previous: position.clone(),
         pinned: row === 0 && (col === 0 || col === cols - 1 || col % 3 === 0),
       });
+      restPositions.push(position.clone());
     }
   }
 
@@ -130,6 +133,19 @@ export function createCloth(options: ClothOptions): LivingCloth {
 
   return {
     mesh,
+    reset: () => {
+      grabbed = null;
+      for (let i = 0; i < particles.length; i += 1) {
+        const rest = restPositions[i];
+        const particle = particles[i];
+        if (!rest || !particle) continue;
+        particle.position.copy(rest);
+        particle.previous.copy(rest);
+      }
+      writePositions(particles, positions);
+      geometry.attributes.position.needsUpdate = true;
+      geometry.computeVertexNormals();
+    },
     update: (dt, wind) => {
       const step = Math.min(dt, 0.033);
       const stepSq = step * step;
