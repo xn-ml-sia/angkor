@@ -41,9 +41,10 @@ export function createLivingCourtyard(): LivingCourtyard {
   const soil = new Mesh(
     new PlaneGeometry(12.2, 9.0),
     new MeshStandardMaterial({
-      color: "#7a6844",
+      color: "#8a7048",
       roughness: 0.95,
       metalness: 0,
+      flatShading: true,
     }),
   );
   soil.rotation.x = -Math.PI / 2;
@@ -52,9 +53,10 @@ export function createLivingCourtyard(): LivingCourtyard {
   group.add(soil);
 
   const postMaterial = new MeshStandardMaterial({
-    color: "#6d5a43",
+    color: "#7a5a3c",
     roughness: 0.88,
     metalness: 0.04,
+    flatShading: true,
   });
   const posts: Mesh[] = [];
   const postPositions = [
@@ -64,7 +66,7 @@ export function createLivingCourtyard(): LivingCourtyard {
     new Vector3(2.5, 1.2, 2.55),
   ];
   for (const position of postPositions) {
-    const post = new Mesh(new CylinderGeometry(0.07, 0.09, 2.7, 8), postMaterial);
+    const post = new Mesh(new CylinderGeometry(0.07, 0.09, 2.7, 6), postMaterial);
     post.position.copy(position);
     post.castShadow = true;
     post.receiveShadow = true;
@@ -130,10 +132,13 @@ export function createLivingCourtyard(): LivingCourtyard {
       const raycaster = new Raycaster();
       const start = origin.clone();
       start.y = 420;
+      const wasVisible = terrainRoot.visible;
+      terrainRoot.visible = true;
       terrainRoot.updateMatrixWorld(true);
       raycaster.set(start, new Vector3(0, -1, 0));
       raycaster.far = 700;
       const hits = raycaster.intersectObject(terrainRoot, true);
+      terrainRoot.visible = wasVisible;
       if (hits.length === 0) {
         return false;
       }

@@ -6,7 +6,7 @@ import {
   type Object3D,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { assignMeterUvs } from "../kit/geometry";
+import { assignMeterUvs, facetGeometry } from "../kit/geometry";
 
 /**
  * Bake a mesh hierarchy into one Mesh per shared material so unique temple
@@ -40,6 +40,7 @@ export function mergeObjectByMaterial(root: Object3D, name: string): Group {
     for (const geometry of geometries) geometry.dispose();
     if (!merged) continue;
     assignMeterUvs(merged);
+    facetGeometry(merged);
     const mesh = new Mesh(merged, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;

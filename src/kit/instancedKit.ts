@@ -1,4 +1,5 @@
 import {
+  Color,
   Group,
   InstancedMesh,
   Matrix4,
@@ -46,7 +47,13 @@ export interface InstancedKitRun {
 
 const scratchMatrix = new Matrix4();
 const scratchQuat = new Quaternion();
+const scratchColor = new Color();
 const UP = new Vector3(0, 1, 0);
+
+function hash01(index: number, salt: number): number {
+  const n = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
 
 export function poseMatrix(pose: StampPose, target = new Matrix4()): Matrix4 {
   scratchQuat.setFromAxisAngle(UP, pose.yaw);
@@ -105,9 +112,18 @@ export function createInstancedMesh(
     const pose = poses[i];
     if (!pose) continue;
     mesh.setMatrixAt(i, poseMatrix(pose, scratchMatrix));
+    const warmth = hash01(i, 3);
+    const lift = 0.9 + hash01(i, 7) * 0.16;
+    scratchColor.setRGB(
+      lift * (0.96 + warmth * 0.08),
+      lift * (0.94 + (1 - warmth) * 0.05),
+      lift * (0.88 + (1 - warmth) * 0.1),
+    );
+    mesh.setColorAt(i, scratchColor);
   }
   mesh.count = poses.length;
   mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
   return mesh;
 }

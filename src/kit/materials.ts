@@ -1,14 +1,10 @@
-import { MeshStandardMaterial } from "three";
-import {
-  createGalleryPbrMaterials,
-  type GalleryPbrMaterials,
-  type SandstonePbrMaps,
-} from "../reconstruction/sandstonePbr";
+import { Color, MeshStandardMaterial } from "three";
 
 /**
- * Unified weathered Khmer sandstone PBR library shared by every kit module.
- * Maps are the Step 3 procedural 1024 set: dressed turned stone, ashlar
- * masonry, worn flagstones, carved relief, and darker roof tile.
+ * Stylized low-poly Khmer sandstone library.
+ * Flat-shaded, map-free facets catch directional sunlight without muddy
+ * photo textures: warm ochre ashlar, cream carved stone, mossy laterite,
+ * and terracotta-umber roofs.
  */
 export interface KitMaterials {
   carved: MeshStandardMaterial;
@@ -18,45 +14,51 @@ export interface KitMaterials {
   relief: MeshStandardMaterial;
   dark: MeshStandardMaterial;
   laterite: MeshStandardMaterial;
-  maps: SandstonePbrMaps;
-  source: GalleryPbrMaterials;
   dispose: () => void;
 }
 
-export function createKitMaterials(): KitMaterials {
-  const source = createGalleryPbrMaterials();
-  source.roof.color.set(0xcbb089);
-  source.roof.roughness = 0.9;
-  source.stoneDark.color.set(0xd4c0a0);
-
-  const laterite = new MeshStandardMaterial({
-    color: 0xb56a4e,
-    roughness: 0.94,
+function stoneMaterial(
+  color: number,
+  roughness: number,
+  polygonOffset = -1,
+): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    color: new Color(color),
+    roughness,
     metalness: 0.02,
+    flatShading: true,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: polygonOffset,
+    polygonOffsetUnits: polygonOffset,
   });
-  laterite.map = source.stone.map;
-  laterite.normalMap = source.stone.normalMap;
-  laterite.roughnessMap = source.stone.roughnessMap;
-  laterite.aoMap = source.stone.aoMap;
-  laterite.normalScale.copy(source.stone.normalScale);
-  laterite.aoMapIntensity = source.stone.aoMapIntensity;
+}
+
+export function createKitMaterials(): KitMaterials {
+  const carved = stoneMaterial(0xe6d0a4, 0.78);
+  const ashlar = stoneMaterial(0xd4ae74, 0.84);
+  const flagstone = stoneMaterial(0xc9a36c, 0.88);
+  const roof = stoneMaterial(0xa85a38, 0.8, -2);
+  const relief = stoneMaterial(0xcfa56a, 0.8, -2);
+  const dark = stoneMaterial(0x8d6a45, 0.9);
+  const laterite = stoneMaterial(0x8a5340, 0.92);
+  laterite.color.offsetHSL(0.02, -0.04, -0.02);
 
   return {
-    carved: source.dressed,
-    ashlar: source.stone,
-    flagstone: source.floor,
-    roof: source.roof,
-    relief: source.relief,
-    dark: source.stoneDark,
+    carved,
+    ashlar,
+    flagstone,
+    roof,
+    relief,
+    dark,
     laterite,
-    maps: source.maps,
-    source,
     dispose: () => {
+      carved.dispose();
+      ashlar.dispose();
+      flagstone.dispose();
+      roof.dispose();
+      relief.dispose();
+      dark.dispose();
       laterite.dispose();
-      source.dispose();
     },
   };
 }

@@ -21,8 +21,9 @@ export function createGrassField(
   depth = 8.4,
   count = 32000,
 ): GrassField {
-  const geometry = new PlaneGeometry(0.055, 0.46, 1, 4);
+  const geometry = new PlaneGeometry(0.055, 0.46, 1, 2);
   geometry.translate(0, 0.23, 0);
+  geometry.computeVertexNormals();
 
   const uniforms = {
     uTime: { value: 0 },
@@ -30,9 +31,10 @@ export function createGrassField(
   };
 
   const material = new MeshStandardMaterial({
-    color: new Color("#6f8f38"),
+    color: new Color("#7ea043"),
     roughness: 0.86,
     metalness: 0,
+    flatShading: true,
     side: DoubleSide,
   });
 

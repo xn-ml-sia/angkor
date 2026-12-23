@@ -2,16 +2,17 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
-  FogExp2,
+  Fog,
   HemisphereLight,
   Scene,
 } from "three";
 
-export const SKY_COLOR = 0xb9c6c4;
+export const SKY_COLOR = 0xf0b15e;
 export const FOG_DENSITY = 0.000085;
 
 export interface SceneLights {
   sun: DirectionalLight;
+  fill: DirectionalLight;
   courtyardBacklight: DirectionalLight;
   hemisphere: HemisphereLight;
   ambient: AmbientLight;
@@ -19,19 +20,19 @@ export interface SceneLights {
 
 export function applyAtmosphere(scene: Scene): void {
   scene.background = new Color(SKY_COLOR);
-  scene.fog = new FogExp2(SKY_COLOR, FOG_DENSITY);
+  scene.fog = new Fog(SKY_COLOR, 900, 7200);
 }
 
 export function addSceneLights(scene: Scene): SceneLights {
-  const hemisphere = new HemisphereLight(0xe7f0ea, 0x6d5a43, 0.72);
+  const hemisphere = new HemisphereLight(0x7ea0b8, 0x7a5438, 0.58);
   hemisphere.position.set(0, 1, 0);
   scene.add(hemisphere);
 
-  const ambient = new AmbientLight(0xf2eadc, 0.22);
+  const ambient = new AmbientLight(0x6d7f92, 0.16);
   scene.add(ambient);
 
-  const sun = new DirectionalLight(0xfff1d6, 1.85);
-  sun.position.set(-420, 680, 260);
+  const sun = new DirectionalLight(0xffb15a, 2.35);
+  sun.position.set(-420, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 20;
@@ -45,7 +46,7 @@ export function addSceneLights(scene: Scene): SceneLights {
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new DirectionalLight(0xd5e4ef, 0.38);
+  const fill = new DirectionalLight(0x6f8eaa, 0.28);
   fill.position.set(380, 220, -300);
   scene.add(fill);
 
@@ -54,7 +55,7 @@ export function addSceneLights(scene: Scene): SceneLights {
   scene.add(courtyardBacklight);
   scene.add(courtyardBacklight.target);
 
-  return { sun, courtyardBacklight, hemisphere, ambient };
+  return { sun, fill, courtyardBacklight, hemisphere, ambient };
 }
 
 export function setTempleShadowFrustum(sun: DirectionalLight): void {
@@ -70,8 +71,6 @@ export function setTempleShadowFrustum(sun: DirectionalLight): void {
 }
 
 export function setGalleryShadowFrustum(sun: DirectionalLight): void {
-  sun.color.set(0xffd7a0);
-  sun.intensity = 3.85;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = 48;
@@ -85,14 +84,11 @@ export function setGalleryShadowFrustum(sun: DirectionalLight): void {
 }
 
 export function setTempleSunAppearance(sun: DirectionalLight): void {
-  sun.color.set(0xfff1d6);
-  sun.intensity = 1.85;
   sun.shadow.normalBias = 0.035;
 }
 
 export function setTempleFill(lights: SceneLights): void {
-  lights.hemisphere.intensity = 0.72;
-  lights.ambient.intensity = 0.22;
+  lights.hemisphere.intensity = Math.max(lights.hemisphere.intensity, 0.5);
 }
 
 export function setGalleryFill(lights: SceneLights): void {

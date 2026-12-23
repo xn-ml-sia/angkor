@@ -3,6 +3,10 @@ import {
   type CameraPresetId,
 } from "../scene/cameraPresets";
 import type { ReconstructionLayerMode } from "../reconstruction/reconstructionLayer";
+import {
+  TIME_OF_DAY_LIST,
+  type TimeOfDayId,
+} from "../atmosphere/timeOfDay";
 import type { TilesetTelemetry } from "../tiles/createTileset";
 import { mountCredits } from "./credits";
 
@@ -13,6 +17,8 @@ export interface HudHandles {
   setStatus: (message: string) => void;
   setGustMode: (enabled: boolean) => void;
   setLayerMode: (mode: ReconstructionLayerMode) => void;
+  setTimeOfDay: (id: TimeOfDayId) => void;
+  setSoundEnabled: (enabled: boolean) => void;
 }
 
 export interface HudCallbacks {
@@ -21,19 +27,21 @@ export interface HudCallbacks {
   onGustToggle: (enabled: boolean) => void;
   onReverseWind: () => void;
   onLayerMode: (mode: ReconstructionLayerMode) => void;
+  onTimeOfDay: (id: TimeOfDayId) => void;
+  onSoundToggle: (enabled: boolean) => void;
 }
 
 const LAYER_MODES: Array<{ id: ReconstructionLayerMode; label: string }> = [
+  { id: "lowpoly", label: "Low-Poly" },
   { id: "hybrid", label: "Hybrid" },
   { id: "tiles", label: "3D Tiles" },
-  { id: "silhouette", label: "Silhouette" },
 ];
 
 export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles {
   root.innerHTML = `
     <div class="hud">
       <header class="hud-title">
-        <p class="eyebrow">Phase 1 · Step 5 · Full Complex Scale</p>
+        <p class="eyebrow">Phase 1 · Step 6 · Low-Poly &amp; Atmosphere</p>
         <h1>Angkor Wat — A Living Virtual Reconstruction</h1>
       </header>
 
@@ -59,6 +67,13 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
               `<button type="button" data-layer="${mode.id}">${mode.label}</button>`,
           ).join("")}
         </div>
+        <p class="hud-layer-label">Time of Day</p>
+        <div class="hud-layers" role="group" aria-label="Time of Day">
+          ${TIME_OF_DAY_LIST.map(
+            (preset) =>
+              `<button type="button" data-tod="${preset.id}">${preset.label}</button>`,
+          ).join("")}
+        </div>
         <label class="debug-toggle">
           <input type="checkbox" data-debug />
           Tile bounds / debug
@@ -67,7 +82,8 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
           <input type="checkbox" data-gust />
           Gust / Tug
         </label>
-        <p class="hud-hint">Shift + drag sends a gust. Pull a cloth, then release.</p>
+        <p class="hud-hint">WASD / arrows walk or fly. Shift moves faster. Shift + drag sends a gust.</p>
+        <button type="button" class="credits-open" data-sound>Sound Off</button>
         <button type="button" class="credits-open" data-reverse-wind>Reverse wind</button>
         <button type="button" class="credits-open" data-credits-open>Credits &amp; Data Sources</button>
       </aside>
@@ -82,6 +98,8 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
   const altitudeEl = root.querySelector<HTMLElement>("[data-altitude]");
   const debugInput = root.querySelector<HTMLInputElement>("[data-debug]");
   const gustInput = root.querySelector<HTMLInputElement>("[data-gust]");
+  const soundButton = root.querySelector<HTMLButtonElement>("[data-sound]");
+  let soundEnabled = false;
 
   root.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -97,12 +115,24 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     });
   });
 
+  root.querySelectorAll<HTMLButtonElement>("[data-tod]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.tod as TimeOfDayId;
+      callbacks.onTimeOfDay(id);
+    });
+  });
+
   debugInput?.addEventListener("change", () => {
     callbacks.onDebugToggle(Boolean(debugInput.checked));
   });
 
   gustInput?.addEventListener("change", () => {
     callbacks.onGustToggle(Boolean(gustInput.checked));
+  });
+
+  soundButton?.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    callbacks.onSoundToggle(soundEnabled);
   });
 
   root
@@ -137,6 +167,15 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
       root.querySelectorAll<HTMLButtonElement>("[data-layer]").forEach((button) => {
         button.classList.toggle("is-active", button.dataset.layer === mode);
       });
+    },
+    setTimeOfDay: (id) => {
+      root.querySelectorAll<HTMLButtonElement>("[data-tod]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.tod === id);
+      });
+    },
+    setSoundEnabled: (enabled) => {
+      soundEnabled = enabled;
+      if (soundButton) soundButton.textContent = enabled ? "Sound On" : "Sound Off";
     },
   };
 }

@@ -1,0 +1,188 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Mesh,
+  MeshStandardMaterial,
+} from "three";
+import {
+  hash2,
+  inMoatWater,
+  loadSiteRegions,
+  onCauseway,
+  pointInRing,
+  type SiteRegions,
+} from "./regions";
+
+export interface LowPolyTerrain {
+  mesh: Mesh;
+  setHeights: (groundY: number, waterY: number) => void;
+  dispose: () => void;
+}
+
+const LAWN = new Color("#7d9a4a");
+const BANK = new Color("#6d7a45");
+const PARK = new Color("#5f7d3e");
+const CAUSEWAY = new Color("#c4a36a");
+const LATERITE = new Color("#8a5340");
+
+function classify(
+  x: number,
+  z: number,
+  regions: SiteRegions,
+): "pond" | "moat" | "causeway" | "island" | "park" {
+  if (
+    pointInRing(x, z, regions.northPond) ||
+    pointInRing(x, z, regions.southPond)
+  ) {
+    return "pond";
+  }
+  if (onCauseway(x, z, regions)) return "causeway";
+  if (inMoatWater(x, z, regions)) return "moat";
+  if (pointInRing(x, z, regions.island)) return "island";
+  return "park";
+}
+
+export function terrainHeightAt(
+  x: number,
+  z: number,
+  groundY: number,
+  waterY: number,
+  regions: SiteRegions,
+): number {
+  return heightFor(classify(x, z, regions), x, z, groundY, waterY);
+}
+
+function heightFor(
+  kind: ReturnType<typeof classify>,
+  x: number,
+  z: number,
+  groundY: number,
+  waterY: number,
+): number {
+  const n = hash2(x * 0.07, z * 0.07);
+  const roll = hash2(x * 0.018 + 4, z * 0.021);
+  if (kind === "pond" || kind === "moat") return waterY - 1.15;
+  if (kind === "causeway") return groundY + 0.22 + n * 0.08;
+  if (kind === "island") return groundY - 0.06 + n * 0.16;
+  return groundY - 0.72 + roll * 1.35 + n * 0.28;
+}
+
+function colorFor(
+  kind: ReturnType<typeof classify>,
+  x: number,
+  z: number,
+  target: Color,
+): void {
+  const n = hash2(x * 0.11, z * 0.09);
+  if (kind === "causeway") {
+    target.copy(CAUSEWAY).offsetHSL(0, 0, (n - 0.5) * 0.06);
+    return;
+  }
+  if (kind === "island") {
+    target.copy(n > 0.9 ? LATERITE : LAWN);
+    target.offsetHSL((n - 0.5) * 0.012, 0.01, (n - 0.5) * 0.03);
+    return;
+  }
+  if (kind === "park") {
+    target.copy(PARK);
+    target.offsetHSL(0, 0.01, (n - 0.5) * 0.035);
+    return;
+  }
+  target.copy(BANK);
+}
+
+export function createLowPolyTerrain(): LowPolyTerrain {
+  const regions = loadSiteRegions();
+  const pad = 340;
+  const minX = regions.moat.min.x - pad;
+  const maxX = regions.moat.max.x + pad;
+  const minZ = regions.moat.min.z - pad;
+  const maxZ = regions.moat.max.z + pad;
+  const cols = 78;
+  const rows = 72;
+  const dx = (maxX - minX) / cols;
+  const dz = (maxZ - minZ) / rows;
+
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const color = new Color();
+  let groundY = 24;
+  let waterY = 23.2;
+
+  const vertex = (ix: number, iz: number): [number, number, number] => {
+    const x = minX + ix * dx + (hash2(ix, iz) - 0.5) * dx * 0.16;
+    const z = minZ + iz * dz + (hash2(iz, ix + 9) - 0.5) * dz * 0.16;
+    const kind = classify(x, z, regions);
+    return [x, heightFor(kind, x, z, groundY, waterY), z];
+  };
+
+  const pushTri = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+  ) => {
+    const cx = (a[0] + b[0] + c[0]) / 3;
+    const cz = (a[2] + b[2] + c[2]) / 3;
+    const kind = classify(cx, cz, regions);
+    if (kind === "pond" || kind === "moat") return;
+    colorFor(kind, cx, cz, color);
+    for (const point of [a, b, c]) {
+      positions.push(point[0], point[1], point[2]);
+      colors.push(color.r, color.g, color.b);
+    }
+  };
+
+  const rebuild = () => {
+    positions.length = 0;
+    colors.length = 0;
+    for (let iz = 0; iz < rows; iz += 1) {
+      for (let ix = 0; ix < cols; ix += 1) {
+        const a = vertex(ix, iz);
+        const b = vertex(ix + 1, iz);
+        const c = vertex(ix, iz + 1);
+        const d = vertex(ix + 1, iz + 1);
+        if ((ix + iz) % 2 === 0) {
+          pushTri(a, c, b);
+          pushTri(b, c, d);
+        } else {
+          pushTri(a, c, d);
+          pushTri(a, d, b);
+        }
+      }
+    }
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 3));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  };
+
+  const geometry = new BufferGeometry();
+  rebuild();
+
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0,
+    flatShading: true,
+    side: DoubleSide,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.name = "lowpoly-terrain";
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+
+  return {
+    mesh,
+    setHeights: (nextGround, nextWater) => {
+      groundY = nextGround;
+      waterY = nextWater;
+      rebuild();
+    },
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

@@ -14,6 +14,12 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 
 Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are copied into `assets/manifest.json`.
 
+## Active sources (Step 6)
+
+- Default presentation is a stylized low-poly diorama; Hybrid and 3D Tiles remain available from the HUD
+- Terrain, foliage, and lotus placement follow the same OSM rings and WGS84 scene frame as the temple
+- Spatial sound is procedural Web Audio; no third-party recordings are streamed in this step
+
 ## Active sources (Step 5)
 
 - `src/temple/` deploys the Step 4 kit across the OSM temple rings with shared `InstancedMesh` batches
