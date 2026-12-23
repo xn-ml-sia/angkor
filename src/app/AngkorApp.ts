@@ -90,6 +90,7 @@ export class AngkorApp {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.localClippingEnabled = true;
 
     this.scene = new Scene();
     applyAtmosphere(this.scene);
@@ -165,6 +166,7 @@ export class AngkorApp {
     this.galleryAir.update(dt, this.wind, time / 1000);
     this.galleryAir.group.visible = this.reconstruction.gallery.group.visible;
     this.tileset.update(this.camera, this.renderer);
+    this.reconstruction.syncTileClipping(this.tileset.tiles.group);
     this.renderer.render(this.scene, this.camera);
 
     const telemetry = this.tileset.getTelemetry();
