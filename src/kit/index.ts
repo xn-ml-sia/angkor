@@ -9,7 +9,11 @@ export {
   createGalleryBayPrototype,
   GALLERY_BAY,
 } from "./galleryBay";
-export { createGopuraPortal, createGopuraPortalPrototype } from "./gopuraPortal";
+export {
+  createGopuraPortal,
+  createGopuraPortalPrototype,
+  disposeGopuraPortalPrototype,
+} from "./gopuraPortal";
 export {
   createLionPlinth,
   createNagaSegment,
@@ -22,6 +26,7 @@ export {
   stampAlongPolyline,
   stampBalusterWindows,
   stampGalleryBays,
+  stampGopuraPortals,
   stampLionPlinths,
   stampNagaBalustrade,
   stampNagaTerminals,

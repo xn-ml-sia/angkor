@@ -470,6 +470,8 @@ export class AngkorApp {
         layerMode: this.reconstruction.getMode(),
         windReversed: this.wind.reversed,
         gustCount: this.wind.getGustCount(),
+        drawCalls: this.renderer.info.render.calls,
+        templeDrawCalls: this.reconstruction.temple.drawCalls,
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
       setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),

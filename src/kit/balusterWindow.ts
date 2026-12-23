@@ -15,6 +15,7 @@ export interface BalusterWindowOptions {
   balusterCount?: BalusterCount;
   openingHeightM?: number;
   openingHalfZM?: number;
+  radialSegments?: number;
 }
 
 export interface BalusterWindowPrototype {
@@ -48,6 +49,8 @@ export function createBalusterWindowPrototype(
   const count = options.balusterCount ?? 7;
   const openingH = options.openingHeightM ?? DEFAULT_OPENING_H;
   const openingHalfZ = options.openingHalfZM ?? DEFAULT_OPENING_HALF_Z;
+  const radial = options.radialSegments ?? 22;
+  const colonnetteSegments = Math.max(8, Math.round(radial * 0.55));
   const recess = 0.22;
   const jamb = 0.16;
 
@@ -93,11 +96,11 @@ export function createBalusterWindowPrototype(
 
   const carved: GeometryPart[] = [
     {
-      geometry: latheGeometry(colonnetteProfile(openingH), 12),
+      geometry: latheGeometry(colonnetteProfile(openingH), colonnetteSegments),
       position: new Vector3(0.02, SILL_Y, -openingHalfZ - 0.2),
     },
     {
-      geometry: latheGeometry(colonnetteProfile(openingH), 12),
+      geometry: latheGeometry(colonnetteProfile(openingH), colonnetteSegments),
       position: new Vector3(0.02, SILL_Y, openingHalfZ + 0.2),
     },
   ];
@@ -108,7 +111,7 @@ export function createBalusterWindowPrototype(
     const t = i / (count - 1);
     const bz = -span * 0.5 + span * t;
     carved.push({
-      geometry: latheGeometry(khmerBalusterProfile(balusterH), 22),
+      geometry: latheGeometry(khmerBalusterProfile(balusterH), radial),
       position: new Vector3(-recess * 0.15, SILL_Y + 0.04, bz),
     });
   }

@@ -1,4 +1,4 @@
-import type { MeshStandardMaterial } from "three";
+import { MeshStandardMaterial } from "three";
 import {
   createGalleryPbrMaterials,
   type GalleryPbrMaterials,
@@ -17,6 +17,7 @@ export interface KitMaterials {
   roof: MeshStandardMaterial;
   relief: MeshStandardMaterial;
   dark: MeshStandardMaterial;
+  laterite: MeshStandardMaterial;
   maps: SandstonePbrMaps;
   source: GalleryPbrMaterials;
   dispose: () => void;
@@ -28,6 +29,21 @@ export function createKitMaterials(): KitMaterials {
   source.roof.roughness = 0.9;
   source.stoneDark.color.set(0xd4c0a0);
 
+  const laterite = new MeshStandardMaterial({
+    color: 0xb56a4e,
+    roughness: 0.94,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  laterite.map = source.stone.map;
+  laterite.normalMap = source.stone.normalMap;
+  laterite.roughnessMap = source.stone.roughnessMap;
+  laterite.aoMap = source.stone.aoMap;
+  laterite.normalScale.copy(source.stone.normalScale);
+  laterite.aoMapIntensity = source.stone.aoMapIntensity;
+
   return {
     carved: source.dressed,
     ashlar: source.stone,
@@ -35,8 +51,12 @@ export function createKitMaterials(): KitMaterials {
     roof: source.roof,
     relief: source.relief,
     dark: source.stoneDark,
+    laterite,
     maps: source.maps,
     source,
-    dispose: () => source.dispose(),
+    dispose: () => {
+      laterite.dispose();
+      source.dispose();
+    },
   };
 }

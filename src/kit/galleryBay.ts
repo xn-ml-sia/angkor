@@ -29,6 +29,7 @@ export interface GalleryBayOptions {
   pitchM?: number;
   corridorWidthM?: number;
   balusterCount?: BalusterCount;
+  radialSegments?: number;
 }
 
 export interface GalleryBayPrototype {
@@ -174,6 +175,7 @@ export function createGalleryBayPrototype(
   const verandaX = windowX + 1.15;
   const window = createBalusterWindowPrototype({
     balusterCount: options.balusterCount ?? 7,
+    radialSegments: options.radialSegments,
   });
 
   const flagstone: GeometryPart[] = [
