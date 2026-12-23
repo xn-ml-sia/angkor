@@ -121,11 +121,15 @@ export class FilmDirector {
     this.ready = true;
   }
 
-  exit(): void {
-    this.playing = false;
+  restoreRest(): void {
     this.ruin.restore();
     this.parkEcho.restore();
     this.ripple.apply(0);
+  }
+
+  exit(): void {
+    this.playing = false;
+    this.restoreRest();
     this.opts.hud.setVisible(false);
     this.opts.hud.setTitle(0, 0);
     this.opts.renderer.shadowMap.type = this.previousShadow;

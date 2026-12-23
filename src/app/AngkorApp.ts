@@ -461,6 +461,7 @@ export class AngkorApp {
       telemetry.loadedTiles > 4 &&
       telemetry.loadedTiles !== this.lastSnapLoadedTiles
     ) {
+      this.film?.restoreRest();
       const snapped = this.courtyard.snapToTerrain(this.tileset.tiles.group);
       if (snapped) {
         const firstSnap = !this.courtyardSnapped;

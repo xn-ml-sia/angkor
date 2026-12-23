@@ -48,7 +48,7 @@ export function mountFilmHud(root: HTMLElement, callbacks: FilmHudCallbacks): Fi
           ).join("")}
         </div>
       </div>
-      <p class="film-timecode" data-film-timecode>00:00:00:00 · 24fps</p>
+      <p class="film-timecode" data-film-timecode>00:00:00 · 24fps</p>
       <button type="button" data-film-sound>Sound Off</button>
       <button type="button" data-film-exit>Exit to Atlas</button>
     </div>
