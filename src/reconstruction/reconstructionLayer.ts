@@ -16,6 +16,8 @@ import {
   WESTERN_CAUSEWAY,
 } from "../geo/footprints";
 import { ringToScene, shapeFromRing } from "./footprintGeometry";
+import { createKitMaterials } from "../kit/materials";
+import { createCausewayKit, type CausewayKit } from "./causewayKit";
 import {
   applyGalleryMassingDiscard,
   createGalleryBenchmark,
@@ -32,6 +34,7 @@ export interface ReconstructionLayer {
   water: ReflectionWater;
   massing: TempleMassing;
   gallery: GalleryBenchmark;
+  causewayKit: CausewayKit;
   groundY: number;
   waterY: number;
   snapped: boolean;
@@ -63,8 +66,10 @@ function median(values: number[]): number | null {
 
 export function createReconstructionLayer(): ReconstructionLayer {
   const materials = createSandstoneMaterials();
-  const massing = createTempleMassing(materials);
-  const gallery = createGalleryBenchmark();
+  const kitMaterials = createKitMaterials();
+  const massing = createTempleMassing(materials, kitMaterials);
+  const gallery = createGalleryBenchmark(kitMaterials);
+  const causewayKit = createCausewayKit(kitMaterials);
   applyGalleryMassingDiscard(massing.group, gallery.discardBox);
   const water = createReflectionWater();
   const group = new Group();
@@ -105,6 +110,7 @@ export function createReconstructionLayer(): ReconstructionLayer {
   group.add(
     massing.group,
     gallery.group,
+    causewayKit.group,
     water.group,
     silhouetteGround,
     silhouetteCauseway,
@@ -119,6 +125,7 @@ export function createReconstructionLayer(): ReconstructionLayer {
   const applyHeights = () => {
     massing.group.position.y = groundY;
     gallery.setGroundY(groundY);
+    causewayKit.setGroundY(groundY);
     water.group.position.y = waterY;
     silhouetteGround.position.y = groundY - 0.08;
     silhouetteCauseway.position.y = groundY - 0.06;
@@ -134,6 +141,7 @@ export function createReconstructionLayer(): ReconstructionLayer {
     water,
     massing,
     gallery,
+    causewayKit,
     get groundY() {
       return groundY;
     },
@@ -183,6 +191,7 @@ export function createReconstructionLayer(): ReconstructionLayer {
       tilesRoot.visible = showTiles;
       massing.group.visible = showReconstruction;
       gallery.group.visible = showReconstruction;
+      causewayKit.group.visible = showReconstruction;
       water.group.visible = showReconstruction;
       silhouetteGround.visible = next === "silhouette";
       silhouetteCauseway.visible = next === "silhouette";
@@ -192,6 +201,8 @@ export function createReconstructionLayer(): ReconstructionLayer {
     dispose: () => {
       materials.dispose();
       gallery.dispose();
+      causewayKit.dispose();
+      kitMaterials.dispose();
       water.dispose();
       silhouetteGround.geometry.dispose();
       silhouetteCauseway.geometry.dispose();

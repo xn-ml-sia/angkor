@@ -104,8 +104,8 @@ Place files under `assets/` using the paths in `assets/manifest.json`. Git ignor
 
 1. Geospatial foundation — live 3D Tiles, coordinate registry, HUD, Living Courtyard
 2. Footprint and 5-tower silhouette (this step)
-3. High-detail baluster window / gallery benchmark (this step)
-4. Reusable Khmer architectural kit
+3. High-detail baluster window / gallery benchmark
+4. Reusable Khmer architectural kit (this step)
 5. Full complex scale
 6. Lighting, atmosphere, movement, sound
 7. Continuous zoom
