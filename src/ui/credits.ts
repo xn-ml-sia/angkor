@@ -2,7 +2,7 @@ export const CREDITS_HTML = `
   <div class="credits-panel" role="dialog" aria-modal="true" aria-labelledby="credits-title">
     <header class="credits-header">
       <div>
-        <p class="eyebrow">Phase 1 · Step 5 · Full Complex Scale</p>
+        <p class="eyebrow">Phase 1 · Step 6 · Low-Poly &amp; Atmosphere</p>
         <h2 id="credits-title">Credits &amp; Data Sources</h2>
       </div>
       <button type="button" class="icon-button" data-credits-close aria-label="Close credits">Close</button>
@@ -34,8 +34,12 @@ export const CREDITS_HTML = `
           — 3rd-enclosure numbering from the centre (Glaize); gallery of bas-reliefs 187 × 215 m; 2.45 m vaulted passageway; corbelled vault and half-vault side-aisle. Relief height c. 2.40 m after Vittorio Roveda (SOAS, 1999). Window balusters use the Khmer uneven count of seven.
         </li>
         <li>
-          <strong>Procedural PBR sandstone</strong>
-          — original 1024×1024 albedo, normal, roughness, and AO maps shared by the Khmer kit and Step 5 full-complex paving: dressed turned stone, ashlar masonry, flagstone, carved relief, roof tile, and laterite. Poly Haven / ambientCG CC0 sets remain planned as optional replacements.
+          <strong>Stylized low-poly sandstone</strong>
+          — original flat-shaded ochre, cream, laterite, and terracotta materials authored for the Step 6 museum diorama. OSM rings still seat every mass on the surveyed Angkor Wat coordinates.
+        </li>
+        <li>
+          <strong>Procedural Web Audio soundscape</strong>
+          — wind, cicadas, water lap, and a Bakan bell synthesized in the browser with the Web Audio API. No external audio files are streamed.
         </li>
       </ul>
     </section>

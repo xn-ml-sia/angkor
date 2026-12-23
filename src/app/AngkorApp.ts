@@ -10,12 +10,21 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { applyTimeOfDay, aimSun, sunOffsetFromPreset } from "../atmosphere/applyAtmosphere";
+import { createSkyDome, type SkyDome } from "../atmosphere/skyDome";
+import { TIME_OF_DAY, type TimeOfDayId } from "../atmosphere/timeOfDay";
+import { createSpatialSoundscape, type SpatialSoundscape } from "../audio/spatialSound";
+import { WalkFlyControls } from "../controls/walkFly";
+import { landmarkScenePosition } from "../geo/coordinates";
 import {
   createGalleryAtmosphere,
   type GalleryAtmosphere,
 } from "../living/galleryAtmosphere";
 import { createLivingCourtyard, type LivingCourtyard } from "../living/livingCourtyard";
+import { createLotusRipples, type LotusRipples } from "../living/lotusRipples";
+import { createSwiftFlock, type SwiftFlock } from "../living/swifts";
 import { WindField } from "../living/windField";
+import { createLowPolyWorld, type LowPolyWorld } from "../lowpoly/world";
 import {
   createReconstructionLayer,
   type ReconstructionLayer,
@@ -54,6 +63,7 @@ export class AngkorApp {
   private readonly scene: Scene;
   private readonly camera: PerspectiveCamera;
   private readonly controls: OrbitControls;
+  private readonly walkFly: WalkFlyControls;
   private readonly tileset: AngkorTileset;
   private readonly hud: HudHandles;
   private readonly wind = new WindField();
@@ -61,11 +71,18 @@ export class AngkorApp {
   private readonly reconstruction: ReconstructionLayer;
   private readonly galleryAir: GalleryAtmosphere;
   private readonly lights: ReturnType<typeof addSceneLights>;
+  private readonly sky: SkyDome;
+  private readonly lowpoly: LowPolyWorld;
+  private readonly swifts: SwiftFlock;
+  private readonly ripples: LotusRipples;
+  private readonly sound: SpatialSoundscape;
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
   private readonly groundPlane = new Plane(new Vector3(0, 1, 0), 0);
+  private readonly sanctuary = landmarkScenePosition("centralSanctuary");
   private tween: CameraTween | null = null;
   private activePreset: CameraPresetId = "overview";
+  private timeOfDay: TimeOfDayId = "golden";
   private running = false;
   private lastTime = 0;
   private firstTilesReady = false;
@@ -94,8 +111,11 @@ export class AngkorApp {
     this.scene = new Scene();
     applyAtmosphere(this.scene);
     this.lights = addSceneLights(this.scene);
-
+    this.sky = createSkyDome();
     this.camera = new PerspectiveCamera(50, 1, CAMERA_NEAR, CAMERA_FAR);
+    this.camera.add(this.sky.mesh);
+    this.scene.add(this.camera);
+
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -103,6 +123,7 @@ export class AngkorApp {
     this.controls.minDistance = 0.55;
     this.controls.maxDistance = 12000;
     this.controls.screenSpacePanning = false;
+    this.walkFly = new WalkFlyControls(this.camera, this.controls);
 
     this.tileset = createAngkorTileset();
     this.tileset.tiles.setCamera(this.camera);
@@ -114,7 +135,14 @@ export class AngkorApp {
     this.scene.add(this.reconstruction.group);
     this.galleryAir = createGalleryAtmosphere(this.reconstruction.gallery.origin);
     this.scene.add(this.galleryAir.group);
-    this.aimTempleLights();
+
+    this.lowpoly = createLowPolyWorld();
+    this.scene.add(this.lowpoly.group);
+    this.swifts = createSwiftFlock();
+    this.scene.add(this.swifts.group);
+    this.ripples = createLotusRipples(this.lowpoly.lotusPositions);
+    this.scene.add(this.ripples.group);
+    this.sound = createSpatialSoundscape();
 
     this.hud = mountHud(hudRoot, {
       onPreset: (id) => this.applyPreset(id, true),
@@ -124,9 +152,16 @@ export class AngkorApp {
       },
       onReverseWind: () => this.wind.reverse(),
       onLayerMode: (mode) => this.setLayerMode(mode),
+      onTimeOfDay: (id) => this.setTimeOfDay(id),
+      onSoundToggle: (enabled) => {
+        void this.sound.setEnabled(enabled).then(() => {
+          this.hud.setSoundEnabled(this.sound.enabled);
+        });
+      },
     });
-    this.hud.setLayerMode("hybrid");
 
+    this.setLayerMode("lowpoly");
+    this.setTimeOfDay("golden");
     this.applyPreset("overview", false);
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -157,13 +192,26 @@ export class AngkorApp {
     this.lastTime = time;
 
     this.updateTween(dt);
+    this.walkFly.update(dt, this.reconstruction.groundY, this.shiftHeld);
     this.controls.update();
     this.wind.update(dt);
     this.courtyard.update(dt, this.wind);
     this.reconstruction.update(time / 1000);
+    this.lowpoly.update(this.wind);
+    this.swifts.update(time / 1000, this.wind);
+    this.ripples.update(time / 1000);
     this.galleryAir.setOrigin(this.reconstruction.gallery.origin);
     this.galleryAir.update(dt, this.wind, time / 1000);
     this.galleryAir.group.visible = this.reconstruction.gallery.group.visible;
+    this.sound.update(
+      this.camera.position,
+      this.wind,
+      [
+        ...this.reconstruction.water.pondCenters,
+        this.reconstruction.water.moatCenter,
+      ],
+      this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
+    );
     this.tileset.update(this.camera, this.renderer);
     this.renderer.render(this.scene, this.camera);
 
@@ -194,6 +242,12 @@ export class AngkorApp {
           this.reconstruction.groundY,
           this.reconstruction.waterY,
         );
+        this.lowpoly.setHeights(
+          this.reconstruction.groundY,
+          this.reconstruction.waterY,
+        );
+        this.swifts.setCenter(this.sanctuary, this.reconstruction.groundY);
+        this.ripples.setWaterY(this.reconstruction.waterY);
         this.syncActivePresetElevation(
           firstReconstructionSnap ||
             this.activePreset === "baluster-gallery" ||
@@ -203,13 +257,22 @@ export class AngkorApp {
       }
     }
 
+    const mode = this.reconstruction.getMode();
     if (!this.firstTilesReady && telemetry.loadedTiles > 0) {
       this.firstTilesReady = true;
-      this.hud.setStatus("Live Planet / Geofox 3D Tiles");
-    } else if (this.firstTilesReady && telemetry.downloadingTiles > 0) {
+      this.hud.setStatus(
+        mode === "lowpoly"
+          ? "Stylized low-poly Angkor Wat"
+          : "Live Planet / Geofox 3D Tiles",
+      );
+    } else if (this.firstTilesReady && telemetry.downloadingTiles > 0 && mode !== "lowpoly") {
       this.hud.setStatus("Streaming higher-detail tiles…");
     } else if (this.firstTilesReady) {
-      this.hud.setStatus("Live Planet / Geofox 3D Tiles");
+      this.hud.setStatus(
+        mode === "lowpoly"
+          ? "Stylized low-poly Angkor Wat"
+          : "Live Planet / Geofox 3D Tiles",
+      );
     }
   };
 
@@ -278,7 +341,26 @@ export class AngkorApp {
 
   private setLayerMode(mode: ReconstructionLayerMode): void {
     this.reconstruction.setMode(mode, this.tileset.tiles.group);
+    const showWorld = mode === "lowpoly";
+    this.lowpoly.setVisible(showWorld);
+    this.swifts.group.visible = mode !== "tiles";
+    this.ripples.group.visible = mode !== "tiles";
+    this.courtyard.group.visible = mode !== "tiles";
     this.hud.setLayerMode(mode);
+    if (mode === "lowpoly") {
+      this.hud.setStatus("Stylized low-poly Angkor Wat");
+    }
+  }
+
+  private setTimeOfDay(id: TimeOfDayId): void {
+    this.timeOfDay = id;
+    const preset = TIME_OF_DAY[id];
+    applyTimeOfDay(this.scene, this.lights, preset);
+    const offset = sunOffsetFromPreset(preset, 1);
+    this.sky.setTimeOfDay(preset, new Vector3(offset.x, offset.y, offset.z));
+    this.reconstruction.water.setAtmosphere(preset.waterColor, preset.skyHorizon);
+    this.hud.setTimeOfDay(id);
+    this.aimActiveLights();
   }
 
   private syncActivePresetElevation(applyCamera: boolean): void {
@@ -311,16 +393,14 @@ export class AngkorApp {
   private aimTempleLights(): void {
     const sanctuary = CAMERA_PRESETS["central-sanctuary"].target;
     const ground = this.reconstruction.groundY;
+    const tod = TIME_OF_DAY[this.timeOfDay];
     setTempleSunAppearance(this.lights.sun);
     setTempleShadowFrustum(this.lights.sun);
     setTempleFill(this.lights);
-    this.lights.courtyardBacklight.intensity = 1.15;
-    this.lights.sun.target.position.set(sanctuary.x, ground, sanctuary.z);
-    this.lights.sun.position.set(
-      sanctuary.x - 180,
-      ground + 260,
-      sanctuary.z + 140,
-    );
+    this.lights.sun.color.set(tod.sunColor);
+    this.lights.sun.intensity = tod.sunIntensity;
+    this.lights.courtyardBacklight.intensity = 1.05;
+    aimSun(this.lights.sun, sanctuary.x, ground, sanctuary.z, tod, 420);
     this.lights.courtyardBacklight.target.position.set(
       sanctuary.x,
       ground + 20,
@@ -331,16 +411,18 @@ export class AngkorApp {
       ground + 48,
       sanctuary.z - 70,
     );
+    const offset = sunOffsetFromPreset(tod, 1);
+    this.sky.setTimeOfDay(tod, new Vector3(offset.x, offset.y, offset.z));
   }
 
   private aimGalleryLights(): void {
     const origin = this.reconstruction.gallery.origin;
+    const tod = TIME_OF_DAY[this.timeOfDay];
     setGalleryShadowFrustum(this.lights.sun);
     setGalleryFill(this.lights);
+    this.lights.sun.color.set(tod.sunColor);
+    this.lights.sun.intensity = Math.max(2.4, tod.sunIntensity + 0.8);
     this.lights.sun.target.position.set(origin.x, origin.y + 1.4, origin.z);
-    // Golden-hour sun west-southwest of the west-facing windows. Elevation is
-    // high enough for baluster bars to land on the floor, and low enough to
-    // rake the same bars across the inner gallery wall.
     this.lights.sun.position.set(origin.x + 12.2, origin.y + 7.6, origin.z - 10.4);
     this.lights.courtyardBacklight.target.position.set(
       origin.x,
@@ -357,12 +439,14 @@ export class AngkorApp {
 
   private aimCourtyardLights(): void {
     const { origin } = this.courtyard;
+    const tod = TIME_OF_DAY[this.timeOfDay];
     setTempleSunAppearance(this.lights.sun);
     setTempleShadowFrustum(this.lights.sun);
     setTempleFill(this.lights);
+    this.lights.sun.color.set(tod.sunColor);
+    this.lights.sun.intensity = tod.sunIntensity;
     this.lights.courtyardBacklight.intensity = 1.15;
-    this.lights.sun.target.position.copy(origin);
-    this.lights.sun.position.set(origin.x - 14, origin.y + 22, origin.z + 10);
+    aimSun(this.lights.sun, origin.x, origin.y, origin.z, tod, 28);
     this.lights.courtyardBacklight.target.position.copy(origin);
     this.lights.courtyardBacklight.position.set(
       origin.x + 6,
@@ -468,6 +552,8 @@ export class AngkorApp {
         groundY: this.reconstruction.groundY,
         waterY: this.reconstruction.waterY,
         layerMode: this.reconstruction.getMode(),
+        timeOfDay: this.timeOfDay,
+        soundEnabled: this.sound.enabled,
         windReversed: this.wind.reversed,
         gustCount: this.wind.getGustCount(),
         drawCalls: this.renderer.info.render.calls,
@@ -475,6 +561,7 @@ export class AngkorApp {
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
       setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),
+      setTimeOfDay: (id: TimeOfDayId) => this.setTimeOfDay(id),
       reverseWind: () => this.wind.reverse(),
     };
     (window as Window & { __ANGKOR__?: typeof debugApi }).__ANGKOR__ = debugApi;

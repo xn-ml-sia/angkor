@@ -20,7 +20,8 @@ import { ringToScene, shapeFromRing } from "./footprintGeometry";
 const WATER_SHADER = {
   name: "AngkorWaterShader",
   uniforms: {
-    color: { value: new Color(0x4d6a66) },
+    color: { value: new Color(0x4a6d6a) },
+    skyColor: { value: new Color(0xf0b15e) },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
     time: { value: 0 },
@@ -38,21 +39,23 @@ const WATER_SHADER = {
   `,
   fragmentShader: /* glsl */ `
     uniform vec3 color;
+    uniform vec3 skyColor;
     uniform sampler2D tDiffuse;
     uniform float time;
     varying vec4 vUv;
     varying vec3 vWorld;
 
     void main() {
-      float waveA = sin(vWorld.x * 0.085 + time * 1.15);
-      float waveB = cos(vWorld.z * 0.073 + time * 0.92);
-      float waveC = sin((vWorld.x + vWorld.z) * 0.041 + time * 0.55);
+      float waveA = sin(vWorld.x * 0.11 + time * 1.15);
+      float waveB = cos(vWorld.z * 0.097 + time * 0.92);
+      float waveC = sin((vWorld.x + vWorld.z) * 0.053 + time * 0.55);
       vec4 uv = vUv;
-      uv.x += (waveA + waveC) * 0.012 * uv.w;
-      uv.y += (waveB - waveC) * 0.010 * uv.w;
+      uv.x += (waveA + waveC) * 0.01 * uv.w;
+      uv.y += (waveB - waveC) * 0.008 * uv.w;
       vec4 reflection = texture2DProj(tDiffuse, uv);
-      float shimmer = 0.06 * (waveA * 0.5 + 0.5) + 0.04 * (waveB * 0.5 + 0.5);
-      vec3 water = mix(color, reflection.rgb, 0.93) + shimmer * vec3(0.12, 0.14, 0.11);
+      float shimmer = 0.05 * (waveA * 0.5 + 0.5) + 0.035 * (waveB * 0.5 + 0.5);
+      vec3 mirrored = mix(reflection.rgb, skyColor, 0.06);
+      vec3 water = mix(color, mirrored, 0.78) + shimmer * vec3(0.07, 0.09, 0.08);
       gl_FragColor = vec4(water, 0.96);
     }
   `,
@@ -63,6 +66,7 @@ export interface ReflectionWater {
   pondCenters: Vector3[];
   moatCenter: Vector3;
   update: (time: number) => void;
+  setAtmosphere: (waterColor: number, skyColor: number) => void;
   setVisible: (visible: boolean) => void;
   dispose: () => void;
 }
@@ -134,7 +138,8 @@ export function createReflectionWater(): ReflectionWater {
     new ShaderMaterial({
       uniforms: {
         time: { value: 0 },
-        color: { value: new Color(0x4f6f6a) },
+        color: { value: new Color(0x4f7d78) },
+        skyColor: { value: new Color(0xf0b15e) },
       },
       transparent: true,
       depthWrite: false,
@@ -150,11 +155,12 @@ export function createReflectionWater(): ReflectionWater {
       fragmentShader: /* glsl */ `
         uniform float time;
         uniform vec3 color;
+        uniform vec3 skyColor;
         varying vec3 vWorld;
         void main() {
           float wave = sin(vWorld.x * 0.03 + time * 0.8) * 0.5 + cos(vWorld.z * 0.027 + time * 0.6) * 0.5;
-          vec3 shaded = color + wave * 0.045;
-          gl_FragColor = vec4(shaded, 0.82);
+          vec3 shaded = mix(color, skyColor, 0.1) + wave * 0.04;
+          gl_FragColor = vec4(shaded, 0.9);
         }
       `,
     }),
@@ -187,6 +193,16 @@ export function createReflectionWater(): ReflectionWater {
       }
       const fill = moatFill.material as ShaderMaterial;
       fill.uniforms.time.value = time;
+    },
+    setAtmosphere: (waterColor, skyColor) => {
+      for (const reflector of reflectors) {
+        const material = reflector.material as ShaderMaterial;
+        material.uniforms.color?.value.set(waterColor);
+        material.uniforms.skyColor?.value.set(skyColor);
+      }
+      const fill = moatFill.material as ShaderMaterial;
+      fill.uniforms.color.value.set(waterColor);
+      fill.uniforms.skyColor.value.set(skyColor);
     },
     setVisible: (visible) => {
       group.visible = visible;

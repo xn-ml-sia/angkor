@@ -1,21 +1,10 @@
 import {
   Group,
-  Mesh,
-  MeshStandardMaterial,
   Object3D,
-  PlaneGeometry,
   Raycaster,
-  ShapeGeometry,
   Vector3,
 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
-import {
-  NORTH_REFLECTION_POND,
-  SITE_OUTLINE,
-  SOUTH_REFLECTION_POND,
-  WESTERN_CAUSEWAY,
-} from "../geo/footprints";
-import { ringToScene, shapeFromRing } from "./footprintGeometry";
 import { createKitMaterials } from "../kit/materials";
 import {
   createGalleryBenchmark,
@@ -28,7 +17,7 @@ import {
   type FullTempleComplex,
 } from "../temple/fullComplex";
 
-export type ReconstructionLayerMode = "hybrid" | "tiles" | "silhouette";
+export type ReconstructionLayerMode = "lowpoly" | "hybrid" | "tiles";
 
 export interface ReconstructionLayer {
   group: Group;
@@ -52,10 +41,13 @@ function sampleHeight(
   z: number,
 ): number | null {
   const raycaster = new Raycaster();
+  const wasVisible = terrainRoot.visible;
+  terrainRoot.visible = true;
   terrainRoot.updateMatrixWorld(true);
   raycaster.set(new Vector3(x, 420, z), new Vector3(0, -1, 0));
   raycaster.far = 700;
   const hits = raycaster.intersectObject(terrainRoot, true);
+  terrainRoot.visible = wasVisible;
   return hits[0]?.point.y ?? null;
 }
 
@@ -74,49 +66,9 @@ export function createReconstructionLayer(): ReconstructionLayer {
   const group = new Group();
   group.name = "reconstruction-layer";
 
-  const groundMaterial = new MeshStandardMaterial({
-    color: "#6f7d58",
-    roughness: 1,
-    metalness: 0,
-  });
-  const islandGeometry = new ShapeGeometry(
-    shapeFromRing(ringToScene(SITE_OUTLINE.outer), [
-      ringToScene(NORTH_REFLECTION_POND.outer),
-      ringToScene(SOUTH_REFLECTION_POND.outer),
-    ]),
-  );
-  islandGeometry.rotateX(-Math.PI / 2);
-  const silhouetteGround = new Mesh(islandGeometry, groundMaterial);
-  silhouetteGround.receiveShadow = true;
-  silhouetteGround.visible = false;
-  silhouetteGround.name = "silhouette-ground";
+  group.add(massing.group, temple.group, gallery.group, water.group);
 
-  const causewayGroundGeometry = new ShapeGeometry(
-    shapeFromRing(ringToScene(WESTERN_CAUSEWAY.outer)),
-  );
-  causewayGroundGeometry.rotateX(-Math.PI / 2);
-  const silhouetteCauseway = new Mesh(causewayGroundGeometry, groundMaterial);
-  silhouetteCauseway.receiveShadow = true;
-  silhouetteCauseway.visible = false;
-  silhouetteCauseway.name = "silhouette-causeway-ground";
-
-  const silhouetteHorizon = new Mesh(new PlaneGeometry(2400, 2200), groundMaterial);
-  silhouetteHorizon.rotation.x = -Math.PI / 2;
-  silhouetteHorizon.receiveShadow = true;
-  silhouetteHorizon.visible = false;
-  silhouetteHorizon.name = "silhouette-horizon";
-
-  group.add(
-    massing.group,
-    temple.group,
-    gallery.group,
-    water.group,
-    silhouetteGround,
-    silhouetteCauseway,
-    silhouetteHorizon,
-  );
-
-  let mode: ReconstructionLayerMode = "hybrid";
+  let mode: ReconstructionLayerMode = "lowpoly";
   let groundY = 24;
   let waterY = 23.2;
   let snapped = false;
@@ -126,12 +78,6 @@ export function createReconstructionLayer(): ReconstructionLayer {
     temple.setGroundY(groundY);
     gallery.setGroundY(groundY);
     water.group.position.y = waterY;
-    silhouetteGround.position.y = groundY - 0.08;
-    silhouetteCauseway.position.y = groundY - 0.06;
-    silhouetteHorizon.position.y = waterY - 0.35;
-    const sanctuary = landmarkScenePosition("centralSanctuary");
-    silhouetteHorizon.position.x = sanctuary.x;
-    silhouetteHorizon.position.z = sanctuary.z;
   };
   applyHeights();
 
@@ -185,16 +131,13 @@ export function createReconstructionLayer(): ReconstructionLayer {
     },
     setMode: (next, tilesRoot) => {
       mode = next;
-      const showTiles = next !== "silhouette";
+      const showTiles = next !== "lowpoly";
       const showReconstruction = next !== "tiles";
       tilesRoot.visible = showTiles;
       massing.group.visible = showReconstruction;
       temple.group.visible = showReconstruction;
       gallery.group.visible = showReconstruction;
       water.group.visible = showReconstruction;
-      silhouetteGround.visible = next === "silhouette";
-      silhouetteCauseway.visible = next === "silhouette";
-      silhouetteHorizon.visible = next === "silhouette";
     },
     getMode: () => mode,
     dispose: () => {
@@ -202,10 +145,6 @@ export function createReconstructionLayer(): ReconstructionLayer {
       temple.dispose();
       kitMaterials.dispose();
       water.dispose();
-      silhouetteGround.geometry.dispose();
-      silhouetteCauseway.geometry.dispose();
-      silhouetteHorizon.geometry.dispose();
-      groundMaterial.dispose();
     },
   };
 }

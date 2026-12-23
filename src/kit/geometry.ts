@@ -25,11 +25,24 @@ export function ensureAoUv(geometry: BufferGeometry): void {
 }
 
 /**
+ * Split shared vertices so each triangle keeps a unique face normal.
+ * Required for crisp stylized low-poly facets under directional light.
+ */
+export function facetGeometry(geometry: BufferGeometry): void {
+  if (geometry.index) {
+    const faceted = geometry.toNonIndexed();
+    geometry.copy(faceted);
+    faceted.dispose();
+  }
+  geometry.computeVertexNormals();
+}
+
+/**
  * Planar UVs in metres so PBR maps keep a stable grain size on boxes,
  * lathes, cylinders, and chamfered pillars.
  */
 export function assignMeterUvs(geometry: BufferGeometry): void {
-  geometry.computeVertexNormals();
+  facetGeometry(geometry);
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
   if (!position || !normal) return;
