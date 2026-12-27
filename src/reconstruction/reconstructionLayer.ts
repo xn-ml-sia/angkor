@@ -53,6 +53,26 @@ function sampleHeight(
   return hits[0]?.point.y ?? null;
 }
 
+/** Lowest hit in a 2 m cross: live tiles are a surface model, so canopy sits above bare ground. */
+function sampleBareGround(
+  terrainRoot: Object3D,
+  x: number,
+  z: number,
+): number | null {
+  const offsets: Array<[number, number]> = [
+    [0, 0],
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+  ];
+  const hits = offsets
+    .map(([dx, dz]) => sampleHeight(terrainRoot, x + dx, z + dz))
+    .filter((value): value is number => value !== null);
+  if (hits.length === 0) return null;
+  return Math.min(...hits);
+}
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -107,10 +127,17 @@ export function createReconstructionLayer(): ReconstructionLayer {
       applyHeights();
     },
     snapToTerrain: (terrainRoot) => {
-      const groundSamples = massing.samplePoints.ground
-        .map((point) => sampleHeight(terrainRoot, point.x, point.z))
+      const rawGround = massing.samplePoints.ground
+        .map((point) => sampleBareGround(terrainRoot, point.x, point.z))
         .filter((value): value is number => value !== null);
-      const sampledGround = median(groundSamples);
+      const rawMedian = median(rawGround);
+      // Live tiles are a surface model: drop hits that sit on canopy or masonry
+      // well above the open-lawn median.
+      const groundSamples =
+        rawMedian === null
+          ? []
+          : rawGround.filter((value) => value <= rawMedian + 2.5);
+      const sampledGround = median(groundSamples.length > 0 ? groundSamples : rawGround);
       if (sampledGround === null) {
         return false;
       }

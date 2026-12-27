@@ -2,8 +2,9 @@
 /**
  * Offline elevation calibration from the Planet / Geofox 0.7 m DSM.
  *
- * Samples the same ground and water points used by the live tile snap, then
- * writes a compact self-hosted record to src/data/angkorElevation.json.
+ * Samples open lawn outside the OSM outer gallery plus the live water snap
+ * points, then writes a compact self-hosted record to src/data/angkorElevation.json.
+ * Ground samples exclude temple terraces, galleries, and tree canopy.
  * The default low-poly scene and film read that record and do not fetch the
  * DSM or 3D Tiles at runtime.
  *
@@ -40,22 +41,18 @@ async function loadSamplePoints() {
   });
   try {
     const coords = await server.ssrLoadModule("/src/geo/coordinates.ts");
-    const footprints = await server.ssrLoadModule("/src/geo/footprints.ts");
-    const geom = await server.ssrLoadModule("/src/reconstruction/footprintGeometry.ts");
     const water = await server.ssrLoadModule("/src/reconstruction/reflectionWater.ts");
+    const openGround = await server.ssrLoadModule("/src/geo/openGround.ts");
     const causeway = coords.landmarkScenePosition("westernCauseway");
     const westGate = coords.landmarkScenePosition("westGate");
-    const bakan = geom.polygonCentroid(geom.ringToScene(footprints.BAKAN_GALLERY.outer));
-    const outer = geom.polygonCentroid(geom.ringToScene(footprints.OUTER_GALLERY.outer));
     const courtyard = causeway.clone().lerp(westGate, 0.42);
     const waterLayer = water.createReflectionWater();
+    const ground = openGround.openGroundSamples();
+    if (ground.length < 3) {
+      throw new Error("Open-ground sample set is incomplete");
+    }
     return {
-      ground: [
-        { id: "westernCauseway", x: causeway.x, z: causeway.z },
-        { id: "westGate", x: westGate.x, z: westGate.z },
-        { id: "bakanOffset", x: bakan.x + 40, z: bakan.z + 55 },
-        { id: "outerGalleryOffset", x: outer.x + 80, z: outer.z },
-      ],
+      ground,
       water: [
         { id: "northPond", x: waterLayer.pondCenters[0].x, z: waterLayer.pondCenters[0].z },
         { id: "southPond", x: waterLayer.pondCenters[1].x, z: waterLayer.pondCenters[1].z },
@@ -136,15 +133,35 @@ def sample(lat, lon):
     ix, iy = int(math.floor(px)), int(math.floor(py))
     if ix < 0 or iy < 0 or ix >= ds.RasterXSize or iy >= ds.RasterYSize:
         raise SystemExit(f"DSM sample out of range at {lat},{lon}")
-    return float(band.ReadAsArray(ix, iy, 1, 1)[0, 0]), e, n
+    return float(band.ReadAsArray(ix, iy, 1, 1)[0, 0]), e, n, ix, iy
+
+def neighborhood(ix, iy, radius=5):
+    x0 = max(0, ix - radius)
+    y0 = max(0, iy - radius)
+    x1 = min(ds.RasterXSize, ix + radius + 1)
+    y1 = min(ds.RasterYSize, iy + radius + 1)
+    arr = band.ReadAsArray(x0, y0, x1 - x0, y1 - y0)
+    vals = sorted(float(v) for v in arr.flatten() if math.isfinite(float(v)))
+    if not vals:
+        raise SystemExit("DSM neighborhood is empty")
+    def pct(p):
+        i = min(len(vals) - 1, max(0, int(round((len(vals) - 1) * p))))
+        return vals[i]
+    return {
+        "min": vals[0],
+        "p20": pct(0.2),
+        "median": pct(0.5),
+        "max": vals[-1],
+        "range": vals[-1] - vals[0],
+    }
 
 points = json.load(sys.stdin)
 rows = []
 for group in ("ground", "water"):
     for point in points[group]:
         lat, lon, _ = scene_to_wgs84(point["x"], point["z"])
-        dsm, easting, northing = sample(lat, lon)
-        rows.append({
+        dsm, easting, northing, ix, iy = sample(lat, lon)
+        row = {
             "group": group,
             "id": point["id"],
             "x": point["x"],
@@ -154,10 +171,19 @@ for group in ("ground", "water"):
             "eastingM": easting,
             "northingM": northing,
             "dsmM": dsm,
-        })
+        }
+        if group == "ground":
+            stats = neighborhood(ix, iy)
+            # A DSM records canopy and masonry. Use the local 20th percentile
+            # when the 7 m window is mixed, otherwise the centre pixel.
+            row["bareGroundM"] = stats["p20"] if stats["range"] > 1.8 else dsm
+            row["neighborhoodMinM"] = stats["min"]
+            row["neighborhoodMaxM"] = stats["max"]
+            row["neighborhoodRangeM"] = stats["range"]
+        rows.append(row)
 court = points["courtyard"]
 lat, lon, _ = scene_to_wgs84(court["x"], court["z"])
-dsm, easting, northing = sample(lat, lon)
+dsm, easting, northing, _, _ = sample(lat, lon)
 rows.append({
     "group": "courtyard",
     "id": "courtyard",
@@ -190,9 +216,14 @@ async function main() {
     `${JSON.stringify(points, null, 2)}\n`,
   );
   const samples = sampleDsm(points);
-  const groundSamples = samples.filter((row) => row.group === "ground").map((row) => row.dsmM);
-  const sampledGround = median(groundSamples);
-  if (sampledGround === null) throw new Error("DSM ground samples are empty");
+  const rawBare = samples
+    .filter((row) => row.group === "ground")
+    .map((row) => row.bareGroundM);
+  const rawMedian = median(rawBare);
+  if (rawMedian === null) throw new Error("DSM ground samples are empty");
+  const groundSamples = rawBare.filter((value) => value <= rawMedian + 2.5);
+  const sampledGround = median(groundSamples.length > 0 ? groundSamples : rawBare);
+  if (sampledGround === null) throw new Error("DSM bare-ground samples are empty");
   const waterSamples = samples
     .filter((row) => row.group === "water" && row.dsmM <= sampledGround + 1.4)
     .map((row) => row.dsmM);
@@ -216,7 +247,7 @@ async function main() {
       sceneY: "DSM height used as scene Y; tile reorientation places the site near this vertical range",
     },
     method: {
-      ground: "median of the reconstruction snap ground samples, then +0.08 m",
+      ground: "median of open-lawn DSM samples outside the OSM outer gallery, using the local 20th percentile when the 7 m window range exceeds 1.8 m, then +0.08 m",
       water: "median of water samples at or below sampledGround + 1.4 m, then +0.42 m",
       courtyardDsm: "DSM height at the living-courtyard origin; the stylized deck sits on groundY",
     },
@@ -233,6 +264,12 @@ async function main() {
       latDeg: Number(row.latDeg.toFixed(7)),
       lonDeg: Number(row.lonDeg.toFixed(7)),
       dsmM: round4(row.dsmM),
+      ...(row.bareGroundM === undefined
+        ? {}
+        : {
+            bareGroundM: round4(row.bareGroundM),
+            neighborhoodRangeM: round4(row.neighborhoodRangeM),
+          }),
     })),
   };
 

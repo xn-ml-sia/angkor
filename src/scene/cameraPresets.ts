@@ -27,6 +27,12 @@ const sanctuary = landmarkScenePosition("centralSanctuary");
 const causeway = landmarkScenePosition("westernCauseway");
 const westGate = landmarkScenePosition("westGate");
 const courtyard = causeway.clone().lerp(westGate, 0.42);
+
+/** Local offsets from the living-courtyard origin. Kept clear of posts and the HUD. */
+export const LIVING_COURTYARD_VIEW = {
+  position: new Vector3(0.55, 3.35, 4.15),
+  target: new Vector3(0.25, 1.78, -2.2),
+};
 const moat = moatSceneBounds();
 const northPond = ringToScene(NORTH_REFLECTION_POND.outer);
 const pondCenter = northPond
@@ -76,11 +82,15 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
     id: "living-courtyard",
     label: "Living Courtyard",
     position: new Vector3(
-      courtyard.x + 3.8,
-      courtyardDeckY() + 1.85,
-      courtyard.z + 3.4,
+      courtyard.x + LIVING_COURTYARD_VIEW.position.x,
+      courtyardDeckY() + LIVING_COURTYARD_VIEW.position.y,
+      courtyard.z + LIVING_COURTYARD_VIEW.position.z,
     ),
-    target: new Vector3(courtyard.x - 0.2, courtyardDeckY() + 1.15, courtyard.z - 1.4),
+    target: new Vector3(
+      courtyard.x + LIVING_COURTYARD_VIEW.target.x,
+      courtyardDeckY() + LIVING_COURTYARD_VIEW.target.y,
+      courtyard.z + LIVING_COURTYARD_VIEW.target.z,
+    ),
   },
   "baluster-gallery": {
     id: "baluster-gallery",

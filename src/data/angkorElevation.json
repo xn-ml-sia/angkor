@@ -18,51 +18,59 @@
     "sceneY": "DSM height used as scene Y; tile reorientation places the site near this vertical range"
   },
   "method": {
-    "ground": "median of the reconstruction snap ground samples, then +0.08 m",
+    "ground": "median of open-lawn DSM samples outside the OSM outer gallery, using the local 20th percentile when the 7 m window range exceeds 1.8 m, then +0.08 m",
     "water": "median of water samples at or below sampledGround + 1.4 m, then +0.42 m",
     "courtyardDsm": "DSM height at the living-courtyard origin; the stylized deck sits on groundY"
   },
-  "sampledGroundM": 27.1382,
+  "sampledGroundM": 24.2849,
   "sampledWaterM": 20.7586,
-  "groundY": 27.2182,
+  "groundY": 24.3649,
   "waterY": 21.1786,
   "courtyardDsmM": 19.3641,
   "samples": [
     {
       "group": "ground",
-      "id": "westernCauseway",
-      "x": 697.3075,
-      "z": 2.6864,
-      "latDeg": 13.4125242,
-      "lonDeg": 103.8605615,
-      "dsmM": 20.6731
-    },
-    {
-      "group": "ground",
-      "id": "westGate",
-      "x": 563.2794,
-      "z": 2.4568,
-      "latDeg": 13.4125222,
-      "lonDeg": 103.861799,
-      "dsmM": 22.6693
-    },
-    {
-      "group": "ground",
-      "id": "bakanOffset",
-      "x": 48.7498,
-      "z": 50.0756,
-      "latDeg": 13.4129526,
-      "lonDeg": 103.8665499,
-      "dsmM": 27.1382
-    },
-    {
-      "group": "ground",
-      "id": "outerGalleryOffset",
-      "x": 99.3382,
+      "id": "galleryWestLawn",
+      "x": 146.8262,
       "z": -4.2442,
       "latDeg": 13.4124616,
-      "lonDeg": 103.8660828,
-      "dsmM": 32.7112
+      "lonDeg": 103.8656443,
+      "dsmM": 24.7911,
+      "bareGroundM": 24.3751,
+      "neighborhoodRangeM": 2.1142
+    },
+    {
+      "group": "ground",
+      "id": "galleryEastLawn",
+      "x": -111.227,
+      "z": -4.2442,
+      "latDeg": 13.4124616,
+      "lonDeg": 103.868027,
+      "dsmM": 23.6773,
+      "bareGroundM": 23.6773,
+      "neighborhoodRangeM": 0.3349
+    },
+    {
+      "group": "ground",
+      "id": "galleryNorthLawn",
+      "x": 19.3382,
+      "z": 114.9782,
+      "latDeg": 13.4135393,
+      "lonDeg": 103.8668214,
+      "dsmM": 23.3341,
+      "bareGroundM": 23.3341,
+      "neighborhoodRangeM": 0.6207
+    },
+    {
+      "group": "ground",
+      "id": "gallerySouthLawn",
+      "x": 19.3382,
+      "z": -118.441,
+      "latDeg": 13.4114294,
+      "lonDeg": 103.8668214,
+      "dsmM": 24.2849,
+      "bareGroundM": 24.2849,
+      "neighborhoodRangeM": 0.791
     },
     {
       "group": "water",

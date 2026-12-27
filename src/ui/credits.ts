@@ -49,7 +49,7 @@ export const CREDITS_HTML = `
           <strong>Planet Labs / Geofox 0.7 m DSM</strong>
           — Cloud Optimized GeoTIFF
           <code>https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif</code>
-          (EPSG:32648). Offline samples at the reconstruction snap points set the default low-poly and film <code>groundY</code> / <code>waterY</code>. The 929 MB raster is not shipped; only the compact calibration is self-hosted.
+          (EPSG:32648). Offline samples on open lawn outside the OSM outer gallery set the default low-poly and film <code>groundY</code> / <code>waterY</code>. The 929 MB raster is not shipped; only the compact calibration is self-hosted.
         </li>
       </ul>
     </section>

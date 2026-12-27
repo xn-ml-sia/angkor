@@ -21,7 +21,7 @@ Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are c
 - `src/data/angkorTemples.ts` stores 104 OSM-verified named temples and monuments; every coordinate is projected with the same WGS84 → ENU → scene transform as Angkor Wat
 - Baray rings, Angkor Thom wall bounds, Siem Reap River, and hill anchors live in `src/data/parkFeatures.ts`
 - `npm run bake:geo` writes compact scene-metre tables to `src/data/angkorGeo.json`. The default low-poly runtime reads those baked points and does not fetch live 3D Tiles or Google Fonts
-- `npm run bake:elevation` samples the Planet / Geofox 0.7 m DSM at the reconstruction snap points and writes `src/data/angkorElevation.json`. Default low-poly and film use that calibration (`groundY` / `waterY`) without runtime third-party requests. Hybrid and 3D Tiles may still snap to live tiles after the temple neighbourhood has refined meshes
+- `npm run bake:elevation` samples the Planet / Geofox 0.7 m DSM on open lawn outside the OSM outer gallery, excluding temple terraces and tree canopy, and writes `src/data/angkorElevation.json`. Default low-poly and film use that calibration (`groundY` / `waterY`) without runtime third-party requests. Hybrid and 3D Tiles snap to the same open-lawn points on live tiles after the temple neighbourhood has refined meshes
 - Hybrid and 3D Tiles still stream the live Planet / Geofox tileset, and only after the visitor selects those modes
 - Raw GIS downloads, when a later ingest fetches them, stay in gitignored `.data-cache/`
 
