@@ -144,12 +144,6 @@ body,
   margin-top: 12px;
 }
 
-.hud-quality-effective {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .mobile-desktop-notice,
 .context-loss-overlay {
   pointer-events: auto;
@@ -632,6 +626,11 @@ body.film-mode .temple-labels {
     margin: 12px;
   }
 
+  #hud-root,
+  .hud {
+    overflow: auto;
+  }
+
   .hud {
     display: flex;
     flex-direction: column;
@@ -640,5 +639,15 @@ body.film-mode .temple-labels {
   .hud-presets {
     position: static;
     margin: 0 12px 12px;
+  }
+
+  .mobile-desktop-notice {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    z-index: auto;
+    width: auto;
+    margin: 12px 12px 0;
   }
 }

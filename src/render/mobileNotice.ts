@@ -22,7 +22,9 @@ export function mountMobileNotice(host: HTMLElement): void {
     <p>Desktop is recommended for walking, flying, and the title sequence. You can keep exploring on this phone.</p>
     <button type="button" data-dismiss-mobile-notice>Dismiss</button>
   `;
-  host.appendChild(notice);
+  const hud = host.querySelector(".hud");
+  if (hud) hud.insertBefore(notice, hud.firstChild);
+  else host.appendChild(notice);
 
   notice.querySelector("[data-dismiss-mobile-notice]")?.addEventListener("click", () => {
     notice.remove();

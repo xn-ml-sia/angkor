@@ -2,7 +2,6 @@ import { QUALITY_PREFERENCES, type QualityPreference } from "./quality";
 
 export interface QualityHudHandles {
   setPreference: (preference: QualityPreference) => void;
-  setEffectiveLabel: (label: string) => void;
 }
 
 export function mountQualityHud(
@@ -20,13 +19,10 @@ export function mountQualityHud(
           `<button type="button" data-quality="${item.id}">${item.label}</button>`,
       ).join("")}
     </div>
-    <p class="hud-quality-effective" data-quality-effective></p>
   `;
   const telemetry = host.querySelector(".hud-telemetry");
   if (telemetry) telemetry.appendChild(panel);
   else host.appendChild(panel);
-
-  const effective = panel.querySelector<HTMLElement>("[data-quality-effective]");
 
   const setPreference = (preference: QualityPreference) => {
     panel.querySelectorAll<HTMLButtonElement>("[data-quality]").forEach((button) => {
@@ -44,10 +40,5 @@ export function mountQualityHud(
 
   setPreference(initial);
 
-  return {
-    setPreference,
-    setEffectiveLabel: (label) => {
-      if (effective) effective.textContent = label;
-    },
-  };
+  return { setPreference };
 }

@@ -214,11 +214,6 @@ export class RenderRuntime {
       markShadowsDirty(this.shadows);
     }
     setReflectionCadence(this.opts.water.reflectors, this.settings.reflectionCadence, forceReflect);
-    this.qualityHud?.setEffectiveLabel(
-      this.filmLocked
-        ? "Film uses full quality"
-        : `${this.settings.tier} · ${this.settings.pixelRatio.toFixed(2)}x · reflections every ${this.settings.reflectionCadence}f`,
-    );
     this.applyResize(window.innerWidth, window.innerHeight);
   }
 
