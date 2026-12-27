@@ -56,6 +56,7 @@ import { FilmDirector } from "../film/director";
 import { mountFilmHud, type FilmHudHandles } from "../film/filmHud";
 import { createFilmScore, type FilmScore } from "../film/score";
 import { FILM_DURATION, FILM_FPS } from "../film/constants";
+import { RenderRuntime } from "../render";
 
 interface CameraTween {
   fromPosition: Vector3;
@@ -117,6 +118,7 @@ export class AngkorApp {
   private filmWaitStarted = 0;
   private filmAutoplay = false;
   private filmApiReady = false;
+  private readonly renderRuntime: RenderRuntime;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     this.canvas = canvas;
@@ -135,7 +137,7 @@ export class AngkorApp {
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.autoUpdate = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = PCFShadowMap;
 
     this.scene = new Scene();
@@ -225,6 +227,20 @@ export class AngkorApp {
       }
     });
 
+    this.renderRuntime = new RenderRuntime({
+      canvas: this.canvas,
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      hudRoot,
+      sun: this.lights.sun,
+      water: this.reconstruction.water,
+      filmHeadless: this.filmHeadless,
+      filmPreview: this.filmPreview,
+      onContextRestored: () => {
+        void this.handleContextRestored();
+      },
+    });
     this.setLayerMode("lowpoly");
     this.setTimeOfDay("golden");
     this.applyPreset("overview", false);
@@ -249,14 +265,24 @@ export class AngkorApp {
     this.exposeDebugApi();
   }
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.running) return;
+    this.canvas.style.visibility = "hidden";
+    await this.renderRuntime.prepareFirstFrame();
+    this.canvas.style.visibility = "visible";
     this.running = true;
     this.lastTime = performance.now();
     this.renderer.setAnimationLoop(this.tick);
   }
 
+  private async handleContextRestored(): Promise<void> {
+    await this.renderRuntime.prepareFirstFrame();
+    this.lastTime = performance.now();
+    if (this.running) this.renderer.setAnimationLoop(this.tick);
+  }
+
   private readonly tick = (time: number) => {
+    if (this.renderRuntime.contextLost) return;
     const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
     this.lastTime = time;
 
@@ -289,7 +315,17 @@ export class AngkorApp {
       this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
     );
     this.tileset.update(this.camera, this.renderer);
-    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
+    this.renderRuntime.beginFrame({
+      filmActive: false,
+      courtyardLive:
+        this.courtyard.group.visible &&
+        this.camera.position.distanceTo(this.courtyard.origin) < 90,
+      foliageLive: this.lowpoly.group.visible,
+      windTime: this.wind.time,
+      shadowsWanted: zoom.altitudeM < 1800,
+      galleryShadows:
+        this.activePreset === "baluster-gallery" || this.activePreset === "baluster-detail",
+    });
     this.renderer.render(this.scene, this.camera);
     this.labels.update(
       this.camera,
@@ -312,6 +348,7 @@ export class AngkorApp {
         this.lastSnapLoadedTiles = telemetry.loadedTiles;
         this.syncCourtyardPreset(firstSnap);
         this.groundPlane.constant = -this.courtyard.origin.y;
+        this.renderRuntime.markWorldChanged();
       }
 
       const reconstructionSnapped = this.reconstruction.snapToTerrain(
@@ -341,6 +378,7 @@ export class AngkorApp {
             this.activePreset === "baluster-detail",
         );
         this.aimActiveLights();
+        this.renderRuntime.markWorldChanged();
       }
     }
 
@@ -373,6 +411,8 @@ export class AngkorApp {
     this.hud.setFilmMode(true);
     this.filmHud.setVisible(true);
     this.filmHud.setHeadless(this.filmHeadless);
+    this.renderRuntime.setFilmLocked(true);
+    this.renderRuntime.setFilmActive(true);
     this.controls.enabled = false;
     this.setLayerMode("lowpoly");
     this.labels.setVisible(false);
@@ -424,6 +464,8 @@ export class AngkorApp {
     this.filmEnterQueued = false;
     this.hud.setFilmMode(false);
     this.filmHud.setVisible(false);
+    this.renderRuntime.setFilmActive(false);
+    this.renderRuntime.setFilmLocked(this.filmHeadless);
     this.controls.enabled = true;
     this.labels.setVisible(this.reconstruction.getMode() !== "tiles");
     this.setTimeOfDay(this.timeOfDay);
@@ -450,7 +492,14 @@ export class AngkorApp {
     if (!this.filmHeadless || !this.reconstructionSnapped) {
       this.tileset.update(this.camera, this.renderer);
     }
-    this.renderer.shadowMap.enabled = !this.filmPreview;
+    this.renderRuntime.beginFrame({
+      filmActive: true,
+      courtyardLive: true,
+      foliageLive: true,
+      windTime: this.film?.timeSec ?? 0,
+      shadowsWanted: !this.filmPreview,
+      galleryShadows: false,
+    });
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -469,6 +518,7 @@ export class AngkorApp {
         this.lastSnapLoadedTiles = telemetry.loadedTiles;
         this.syncCourtyardPreset(firstSnap);
         this.groundPlane.constant = -this.courtyard.origin.y;
+        this.renderRuntime.markWorldChanged();
       }
 
       const reconstructionSnapped = this.reconstruction.snapToTerrain(
@@ -504,6 +554,7 @@ export class AngkorApp {
         } else {
           void firstReconstructionSnap;
         }
+        this.renderRuntime.markWorldChanged();
       }
     }
   }
@@ -513,10 +564,14 @@ export class AngkorApp {
     const api = {
       seek: (timeSec: number) => {
         app.film?.seek(timeSec);
+        app.renderRuntime.markWorldChanged();
+        app.renderer.shadowMap.needsUpdate = true;
         app.renderer.render(app.scene, app.camera);
       },
       capture: (timeSec?: number, mime = "image/png") => {
         if (typeof timeSec === "number") app.film?.seek(timeSec);
+        app.renderRuntime.markWorldChanged();
+        app.renderer.shadowMap.needsUpdate = true;
         app.renderer.render(app.scene, app.camera);
         const source = app.canvas;
         const out = document.createElement("canvas");
@@ -583,7 +638,6 @@ export class AngkorApp {
       this.reconstruction.groundY,
     );
     this.park.setLod(zoom.altitudeM);
-    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
     return zoom;
   }
 
@@ -703,6 +757,8 @@ export class AngkorApp {
     if (mode === "lowpoly") {
       this.hud.setStatus("Stylized low-poly Angkor Wat");
     }
+    this.renderRuntime.markWorldChanged();
+    void this.renderRuntime.prepareModeChange();
   }
 
   private setTimeOfDay(id: TimeOfDayId): void {
@@ -714,6 +770,7 @@ export class AngkorApp {
     this.reconstruction.water.setAtmosphere(preset.waterColor, preset.skyHorizon);
     this.hud.setTimeOfDay(id);
     this.aimActiveLights();
+    this.renderRuntime.markWorldChanged();
   }
 
   private syncActivePresetElevation(applyCamera: boolean): void {
@@ -887,8 +944,7 @@ export class AngkorApp {
     const height = window.innerHeight;
     this.camera.aspect = width / Math.max(height, 1);
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(this.filmHeadless ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(width, height, false);
+    this.renderRuntime.applyResize(width, height);
   };
 
   private exposeDebugApi(): void {
@@ -914,6 +970,8 @@ export class AngkorApp {
         templeDrawCalls: this.reconstruction.temple.drawCalls,
         templeCount: ANGKOR_TEMPLE_COUNT,
         parkVisible: this.park.group.visible,
+        triangles: this.renderer.info.render.triangles,
+        ...this.renderRuntime.getDebugState(),
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
       flyToTemple: (id: string, animate = true) => {
@@ -926,6 +984,8 @@ export class AngkorApp {
       pause: () => {
         this.renderer.setAnimationLoop(null);
         const zoom = this.syncZoom();
+        this.renderRuntime.markWorldChanged();
+        this.renderer.shadowMap.needsUpdate = true;
         this.renderer.render(this.scene, this.camera);
         this.labels.update(
           this.camera,

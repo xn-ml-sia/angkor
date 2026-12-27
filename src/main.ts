@@ -1,5 +1,8 @@
 import "./style.css";
 import { AngkorApp } from "./app/AngkorApp";
+import { installStaleChunkReload } from "./render";
+
+installStaleChunkReload();
 
 const canvas = document.querySelector<HTMLCanvasElement>("#viewport");
 const hudRoot = document.querySelector<HTMLElement>("#hud-root");
@@ -9,4 +12,4 @@ if (!canvas || !hudRoot) {
 }
 
 const app = new AngkorApp(canvas, hudRoot);
-app.start();
+void app.start();

@@ -131,10 +131,97 @@ body,
 .hud-presets button:hover,
 .hud-layers button.is-active,
 .hud-layers button:hover,
+.hud-quality button.is-active,
+.hud-quality button:hover,
 .credits-open:hover,
 .icon-button:hover {
   border-color: rgba(215, 178, 122, 0.7);
   color: var(--accent-strong);
+}
+
+.hud-quality {
+  pointer-events: auto;
+  margin-top: 12px;
+}
+
+.hud-quality-effective {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mobile-desktop-notice,
+.context-loss-overlay {
+  pointer-events: auto;
+}
+
+.mobile-desktop-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: min(520px, calc(100vw - 24px));
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  color: var(--ink);
+}
+
+.mobile-desktop-notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.mobile-desktop-notice button {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--accent-strong);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.context-loss-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 9, 8, 0.55);
+}
+
+.context-loss-overlay[hidden] {
+  display: none;
+}
+
+.context-loss-card {
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px 20px;
+  background: rgba(20, 17, 14, 0.94);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  color: var(--ink);
+}
+
+.context-loss-card h2 {
+  margin: 0 0 8px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 26px;
+}
+
+.context-loss-card p {
+  margin: 0;
+  color: var(--muted);
 }
 
 .hud-telemetry {
