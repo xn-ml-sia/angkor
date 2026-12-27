@@ -14,6 +14,8 @@ import {
   pointInRing,
   type SiteRegions,
 } from "./regions";
+import { PARK_HILLS } from "../data/parkFeatures";
+import { wgs84ToScene } from "../geo/coordinates";
 import { BAKED_ELEVATION } from "../geo/elevation";
 
 export interface LowPolyTerrain {
@@ -160,15 +162,27 @@ function colorFor(
   target.copy(BANK);
 }
 
+const HILL_CENTERS = PARK_HILLS.map((hill) => {
+  const center = wgs84ToScene({ latDeg: hill.latDeg, lonDeg: hill.lonDeg });
+  return { x: center.x, z: center.z, radiusM: hill.radiusM };
+});
+
+function onParkHill(x: number, z: number): boolean {
+  return HILL_CENTERS.some((hill) => Math.hypot(x - hill.x, z - hill.z) < hill.radiusM);
+}
+
 export function createLowPolyTerrain(): LowPolyTerrain {
   const regions = loadSiteRegions();
-  const pad = 340;
+  // Park terrain drops triangles whose centroid falls in the Wat apron, and those
+  // coarse triangles overhang the apron by hundreds of metres. Keep this mesh
+  // large enough to cover that overhang so the two grounds meet.
+  const pad = 1200;
   const minX = regions.moat.min.x - pad;
   const maxX = regions.moat.max.x + pad;
   const minZ = regions.moat.min.z - pad;
   const maxZ = regions.moat.max.z + pad;
-  const cols = 22;
-  const rows = 20;
+  const cols = Math.max(22, Math.round((maxX - minX) / 100));
+  const rows = Math.max(20, Math.round((maxZ - minZ) / 100));
   const dx = (maxX - minX) / cols;
   const dz = (maxZ - minZ) / rows;
 
@@ -193,7 +207,17 @@ export function createLowPolyTerrain(): LowPolyTerrain {
     const cx = (a[0] + b[0] + c[0]) / 3;
     const cz = (a[2] + b[2] + c[2]) / 3;
     const kind = classify(cx, cz, regions);
-    if (kind === "pond" || kind === "moat") return;
+    const wet = (point: [number, number, number]) => {
+      const pointKind = classify(point[0], point[2], regions);
+      return pointKind === "pond" || pointKind === "moat";
+    };
+    // Drop a triangle only when it lies entirely in water. A centroid inside the
+    // pond can still cover the dry bank, and skipping those left a gap that
+    // showed the background along the far shore.
+    if ((kind === "pond" || kind === "moat") && wet(a) && wet(b) && wet(c)) return;
+    // Phnom Bakheng sits on its own hill mesh. A flat sheet through that hill
+    // would hide the real ground under the temple.
+    if (onParkHill(cx, cz)) return;
     colorFor(kind, cx, cz, color);
     for (const point of [a, b, c]) {
       positions.push(point[0], point[1], point[2]);
