@@ -24,7 +24,8 @@ export function mountTempleDrawer(
       <div class="temple-list" data-temple-list></div>
     </div>
   `;
-  root.append(panel);
+  const hud = root.querySelector(".hud");
+  (hud ?? root).append(panel);
 
   const body = panel.querySelector<HTMLElement>("[data-temple-body]");
   const list = panel.querySelector<HTMLElement>("[data-temple-list]");

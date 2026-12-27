@@ -44,6 +44,7 @@ import { mountTempleLabels, type TempleLabels } from "../ui/templeLabels";
 import { FilmDirector } from "../film/director";
 import { mountFilmHud, type FilmHudHandles } from "../film/filmHud";
 import { createFilmScore, type FilmScore } from "../film/score";
+import { RenderRuntime } from "../render";
 import { CameraRig } from "./cameraRig";
 import { CourtyardInput } from "./courtyardInput";
 import { exposeFilmApi } from "./filmApi";
@@ -87,6 +88,7 @@ export class AngkorApp {
   private running = false;
   private lastTime = 0;
   private worldReady = false;
+  private deferredRenderDirty = false;
   private layerMode: ReconstructionLayerMode = "lowpoly";
   private readonly filmHud: FilmHudHandles;
   private readonly filmScore: FilmScore;
@@ -98,6 +100,7 @@ export class AngkorApp {
   private filmEnterQueued = false;
   private filmAutoplay = false;
   private filmApiReady = false;
+  private readonly renderRuntime: RenderRuntime;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
@@ -119,7 +122,7 @@ export class AngkorApp {
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.autoUpdate = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = PCFShadowMap;
 
     this.scene = new Scene();
@@ -209,6 +212,20 @@ export class AngkorApp {
     });
 
     this.queueWorldLoad();
+    this.renderRuntime = new RenderRuntime({
+      canvas: this.canvas,
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      hudRoot,
+      sun: this.lights.sun,
+      water: this.reconstruction.water,
+      filmHeadless: this.filmHeadless,
+      filmPreview: this.filmPreview,
+      onContextRestored: () => {
+        void this.handleContextRestored();
+      },
+    });
     this.setLayerMode("lowpoly");
     this.setTimeOfDay("golden");
     this.applyPreset("overview", false);
@@ -224,8 +241,11 @@ export class AngkorApp {
     this.exposeDebugApi();
   }
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.running) return;
+    this.canvas.style.visibility = "hidden";
+    await this.renderRuntime.prepareFirstFrame();
+    this.canvas.style.visibility = "visible";
     this.running = true;
     this.lastTime = performance.now();
     this.renderer.setAnimationLoop(this.tick);
@@ -234,13 +254,16 @@ export class AngkorApp {
   private queueWorldLoad(): void {
     this.loadQueue.enqueue("surroundings-foliage", () => {
       this.lowpoly.attachFoliage();
+      this.noteDeferredContent();
     });
     this.loadQueue.enqueue("park", () => {
       this.attachPark();
+      this.noteDeferredContent();
     });
     this.loadQueue.enqueue("park-canopy", () => {
       this.park?.attachCanopy();
       this.finishWorldLoad();
+      this.noteDeferredContent();
     });
   }
 
@@ -272,6 +295,7 @@ export class AngkorApp {
     this.attachPark();
     this.park?.attachCanopy();
     this.worldReady = true;
+    this.noteDeferredContent();
     if (!this.filmMode) {
       this.hud.setStatus("Stylized low-poly Angkor Wat");
     }
@@ -281,13 +305,33 @@ export class AngkorApp {
     if (this.park?.canopyReady && this.lowpoly.foliageReady) return;
     this.loadQueue.flush();
     this.finishWorldLoad();
+    this.noteDeferredContent();
+  }
+
+  private async handleContextRestored(): Promise<void> {
+    await this.renderRuntime.prepareFirstFrame();
+    this.lastTime = performance.now();
+    if (this.running) this.renderer.setAnimationLoop(this.tick);
+  }
+
+  private noteDeferredContent(): void {
+    this.deferredRenderDirty = true;
+    this.renderRuntime.markWorldChanged();
+  }
+
+  private refreshDeferredRender(): void {
+    if (!this.deferredRenderDirty) return;
+    this.deferredRenderDirty = false;
+    void this.renderRuntime.prepareModeChange();
   }
 
   private readonly tick = (time: number) => {
+    if (this.renderRuntime.contextLost) return;
     const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
     this.lastTime = time;
     this.loadQueue.pump(this.filmMode ? 16 : 8);
     if (this.loadQueue.idle) this.finishWorldLoad();
+    this.refreshDeferredRender();
 
     if (this.filmMode) {
       this.tickFilm(dt);
@@ -318,7 +362,18 @@ export class AngkorApp {
       this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
     );
     this.tileset.update(this.camera, this.renderer);
-    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
+    this.renderRuntime.beginFrame({
+      filmActive: false,
+      courtyardLive:
+        this.courtyard.group.visible &&
+        this.camera.position.distanceTo(this.courtyard.origin) < 90,
+      foliageLive: this.lowpoly.group.visible,
+      windTime: this.wind.time,
+      shadowsWanted: zoom.altitudeM < 1800,
+      galleryShadows:
+        this.cameraRig.activePreset === "baluster-gallery" ||
+        this.cameraRig.activePreset === "baluster-detail",
+    });
     this.renderer.render(this.scene, this.camera);
     if (this.park && this.labels) {
       this.labels.update(
@@ -342,6 +397,8 @@ export class AngkorApp {
     this.hud.setFilmMode(true);
     this.filmHud.setVisible(true);
     this.filmHud.setHeadless(this.filmHeadless);
+    this.renderRuntime.setFilmLocked(true);
+    this.renderRuntime.setFilmActive(true);
     this.controls.enabled = false;
     this.setLayerMode("lowpoly");
     this.labels?.setVisible(false);
@@ -376,6 +433,8 @@ export class AngkorApp {
       preview: this.filmPreview,
     });
     this.film.enter(this.filmBootTime);
+    this.noteDeferredContent();
+    this.refreshDeferredRender();
     if (autoplay && !this.filmHeadless) this.film.play();
     else this.film.pause();
     this.filmApiReady = true;
@@ -393,6 +452,8 @@ export class AngkorApp {
     this.filmEnterQueued = false;
     this.hud.setFilmMode(false);
     this.filmHud.setVisible(false);
+    this.renderRuntime.setFilmActive(false);
+    this.renderRuntime.setFilmLocked(this.filmHeadless);
     this.controls.enabled = true;
     this.labels?.setVisible(this.reconstruction.getMode() !== "tiles");
     this.setTimeOfDay(this.timeOfDay);
@@ -419,7 +480,14 @@ export class AngkorApp {
     if (this.tileset.loaded && (!this.filmHeadless || !this.snap.reconstructionSnapped)) {
       this.tileset.update(this.camera, this.renderer);
     }
-    this.renderer.shadowMap.enabled = !this.filmPreview;
+    this.renderRuntime.beginFrame({
+      filmActive: true,
+      courtyardLive: true,
+      foliageLive: true,
+      windTime: this.film?.timeSec ?? 0,
+      shadowsWanted: !this.filmPreview,
+      galleryShadows: false,
+    });
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -445,6 +513,7 @@ export class AngkorApp {
     if (result.courtyardApplied || result.reconstructionApplied) {
       this.cameraRig.syncCourtyardPreset(this.courtyard.origin, result.courtyardFirst);
       this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
+      this.renderRuntime.markWorldChanged();
     }
     if (!result.reconstructionApplied) return;
     if (!filmMode) {
@@ -484,6 +553,10 @@ export class AngkorApp {
       get filmApiReady() {
         return app.filmApiReady;
       },
+      beforeRender: () => {
+        app.renderRuntime.markWorldChanged();
+        app.renderer.shadowMap.needsUpdate = true;
+      },
       get reconstructionSnapped() {
         return app.snap.reconstructionSnapped;
       },
@@ -504,7 +577,6 @@ export class AngkorApp {
       this.reconstruction.groundY,
     );
     this.park?.setLod(zoom.altitudeM);
-    this.renderer.shadowMap.enabled = zoom.altitudeM < 1800;
     return zoom;
   }
 
@@ -561,6 +633,8 @@ export class AngkorApp {
         this.worldReady ? "Stylized low-poly Angkor Wat" : "Loading Angkor Wat…",
       );
     }
+    this.renderRuntime.markWorldChanged();
+    void this.renderRuntime.prepareModeChange();
   }
 
   private restoreBakedElevation(): void {
@@ -586,6 +660,7 @@ export class AngkorApp {
     this.reconstruction.water.setAtmosphere(preset.waterColor, preset.skyHorizon);
     this.hud.setTimeOfDay(id);
     this.aimActiveLights();
+    this.renderRuntime.markWorldChanged();
   }
 
   private aimActiveLights(): void {
@@ -604,8 +679,7 @@ export class AngkorApp {
     const height = window.innerHeight;
     this.camera.aspect = width / Math.max(height, 1);
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(this.filmHeadless ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(width, height, false);
+    this.renderRuntime.applyResize(width, height);
   };
 
   private exposeDebugApi(): void {
@@ -635,6 +709,8 @@ export class AngkorApp {
         worldReady: this.worldReady,
         foliageReady: this.lowpoly.foliageReady,
         loadPending: this.loadQueue.pending,
+        triangles: this.renderer.info.render.triangles,
+        ...this.renderRuntime.getDebugState(),
       }),
       applyPreset: (id: CameraPresetId) => this.applyPreset(id, false),
       flyToTemple: (id: string, animate = true) => {
@@ -648,6 +724,8 @@ export class AngkorApp {
       pause: () => {
         this.renderer.setAnimationLoop(null);
         const zoom = this.syncZoom();
+        this.renderRuntime.markWorldChanged();
+        this.renderer.shadowMap.needsUpdate = true;
         this.renderer.render(this.scene, this.camera);
         if (this.park && this.labels) {
           this.labels.update(

@@ -12,16 +12,19 @@ export interface FilmApiHost {
   camera: PerspectiveCamera;
   canvas: HTMLCanvasElement;
   reconstruction: ReconstructionLayer;
+  beforeRender?: () => void;
 }
 
 export function exposeFilmApi(host: FilmApiHost): void {
   const api = {
     seek: (timeSec: number) => {
       host.film?.seek(timeSec);
+      host.beforeRender?.();
       host.renderer.render(host.scene, host.camera);
     },
     capture: (timeSec?: number, mime = "image/png") => {
       if (typeof timeSec === "number") host.film?.seek(timeSec);
+      host.beforeRender?.();
       host.renderer.render(host.scene, host.camera);
       const source = host.canvas;
       const out = document.createElement("canvas");
