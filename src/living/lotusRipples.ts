@@ -6,6 +6,7 @@ import {
   RingGeometry,
   Vector3,
 } from "three";
+import { BAKED_ELEVATION } from "../geo/elevation";
 
 export interface LotusRipples {
   group: Group;
@@ -33,14 +34,14 @@ export function createLotusRipples(origins: Vector3[]): LotusRipples {
     const origin = origins[i];
     if (!origin) continue;
     const mesh = new Mesh(geometry, material);
-    mesh.position.set(origin.x, 0.05, origin.z);
+    mesh.position.set(origin.x, BAKED_ELEVATION.waterY + 0.06, origin.z);
     mesh.renderOrder = 3;
     mesh.userData.phase = i * 0.37;
     rings.push(mesh);
     group.add(mesh);
   }
 
-  let waterY = 23.2;
+  let waterY = BAKED_ELEVATION.waterY;
 
   return {
     group,

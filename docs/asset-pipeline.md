@@ -7,6 +7,7 @@ Phase 1 grows from a live geospatial mesh into a hybrid digital twin. This docum
 | Item | Value | Source |
 | --- | --- | --- |
 | Site anchor | 13.4125° N, 103.8670° E | Project WGS84 origin |
+| Scene unit | 1 unit = 1 metre | Baked ENU offsets from the site anchor |
 | Ellipsoid | WGS84 | EPSG:4979 / 3D Tiles default |
 | Runtime scene | +X west, +Y up, +Z north | `3d-tiles-renderer` `ReorientationPlugin` at the site anchor |
 | Live tileset local box | +X east, +Y north, +Z up | Planet / Geofox `tileset.json` `root.boundingVolume.box` |
@@ -19,6 +20,10 @@ Landmark anchors used by camera presets live in `src/geo/landmarks.ts` and are c
 - Continuous zoom spans a park-scale low-poly atlas and the existing Angkor Wat reconstruction
 - `src/data/angkorTemples.ts` stores 104 OSM-verified named temples and monuments; every coordinate is projected with the same WGS84 → ENU → scene transform as Angkor Wat
 - Baray rings, Angkor Thom wall bounds, Siem Reap River, and hill anchors live in `src/data/parkFeatures.ts`
+- `npm run bake:geo` writes compact scene-metre tables to `src/data/angkorGeo.json`. The default low-poly runtime reads those baked points and does not fetch live 3D Tiles or Google Fonts
+- `npm run bake:elevation` samples the Planet / Geofox 0.7 m DSM on open lawn outside the OSM outer gallery, excluding temple terraces and tree canopy, and writes `src/data/angkorElevation.json`. Default low-poly and film use that calibration (`groundY` / `waterY`) without runtime third-party requests. Hybrid and 3D Tiles snap to the same open-lawn points on live tiles after the temple neighbourhood has refined meshes
+- Hybrid and 3D Tiles still stream the live Planet / Geofox tileset, and only after the visitor selects those modes
+- Raw GIS downloads, when a later ingest fetches them, stay in gitignored `.data-cache/`
 
 ## Active sources (Step 6)
 

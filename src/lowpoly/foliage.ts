@@ -11,6 +11,7 @@ import {
   type BufferGeometry,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { facetGeometry } from "../kit/geometry";
 import type { WindField } from "../living/windField";
 import {
@@ -303,8 +304,8 @@ export function createLowPolyFoliage(): LowPolyFoliage {
   facetGeometry(canopyB);
   const grassGeo = grassCluster();
 
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   const palmTrunks = stamp(palmTrunk, trunkMat, palms, groundY, waterY, 0, "palm-trunks", regions);
   const palmLeaves = stamp(palmCrown, palmLeafMat, palms, groundY, waterY, 0, "palm-crowns", regions);
   const jungleTrunks = stamp(jungleTrunk, trunkMat, jungle, groundY, waterY, 0, "jungle-trunks", regions);

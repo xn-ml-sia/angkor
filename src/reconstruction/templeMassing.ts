@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, Vector3 } from "three";
 import { landmarkScenePosition, wgs84ToScene } from "../geo/coordinates";
+import { openGroundSampleVectors } from "../geo/openGround";
 import {
   BAKAN_GALLERY,
   CORNER_TOWER_ANCHORS,
@@ -87,7 +88,6 @@ export function createTempleMassing(kitMaterials: KitMaterials): TempleMassing {
   }
   group.add(towers);
 
-  const westGate = landmarkScenePosition("westGate");
   const outerGalleryCenter = polygonCentroid(ringToScene(OUTER_GALLERY.outer));
   const middleGalleryCenter = polygonCentroid(ringToScene(MIDDLE_GALLERY.outer));
   const bakanCenter = polygonCentroid(ringToScene(BAKAN_GALLERY.outer));
@@ -96,12 +96,7 @@ export function createTempleMassing(kitMaterials: KitMaterials): TempleMassing {
     group,
     towers,
     samplePoints: {
-      ground: [
-        landmarkScenePosition("westernCauseway"),
-        westGate.clone(),
-        new Vector3(bakanCenter.x + 40, 0, bakanCenter.z + 55),
-        new Vector3(outerGalleryCenter.x + 80, 0, outerGalleryCenter.z),
-      ],
+      ground: openGroundSampleVectors(),
       bakan: bakanCenter,
       outerGallery: outerGalleryCenter,
       middleGallery: middleGalleryCenter,

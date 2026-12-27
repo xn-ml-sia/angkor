@@ -1,5 +1,6 @@
 import { Group } from "three";
 import { ANGKOR_TEMPLE_COUNT } from "../data/angkorTemples";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { createParkCanopy, type ParkCanopy } from "./canopy";
 import { createParkLandscape, type ParkLandscape } from "./landscape";
 import { createParkTemples, type ParkTempleInstance, type ParkTemples } from "./temples";
@@ -8,8 +9,10 @@ export interface ParkWorld {
   group: Group;
   landscape: ParkLandscape;
   temples: ParkTemples;
-  canopy: ParkCanopy;
+  canopy: ParkCanopy | null;
   templeCount: number;
+  canopyReady: boolean;
+  attachCanopy: () => void;
   setHeights: (groundY: number, waterY: number) => void;
   setVisible: (visible: boolean) => void;
   setLod: (altitudeM: number) => void;
@@ -17,38 +20,61 @@ export interface ParkWorld {
   dispose: () => void;
 }
 
-export function createParkWorld(): ParkWorld {
+export function createParkWorld(options?: { deferCanopy?: boolean }): ParkWorld {
   const group = new Group();
   group.name = "angkor-park";
   const landscape = createParkLandscape();
   const temples = createParkTemples();
-  const canopy = createParkCanopy();
-  group.add(landscape.group, temples.group, canopy.group);
+  group.add(landscape.group, temples.group);
+
+  let canopy: ParkCanopy | null = null;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
+  let altitudeM = 380;
+
+  const attachCanopy = () => {
+    if (canopy) return;
+    canopy = createParkCanopy();
+    canopy.setGroundY(groundY, landscape.hillHeightAt);
+    canopy.setLod(altitudeM);
+    group.add(canopy.group);
+  };
+
+  if (!options?.deferCanopy) attachCanopy();
 
   return {
     group,
     landscape,
     temples,
-    canopy,
+    get canopy() {
+      return canopy;
+    },
     templeCount: ANGKOR_TEMPLE_COUNT,
-    setHeights: (groundY, waterY) => {
+    get canopyReady() {
+      return canopy !== null;
+    },
+    attachCanopy,
+    setHeights: (nextGround, nextWater) => {
+      groundY = nextGround;
+      waterY = nextWater;
       landscape.setHeights(groundY, waterY);
       temples.setGroundY(groundY, landscape.hillHeightAt);
-      canopy.setGroundY(groundY, landscape.hillHeightAt);
+      canopy?.setGroundY(groundY, landscape.hillHeightAt);
     },
     setVisible: (visible) => {
       group.visible = visible;
     },
-    setLod: (altitudeM) => {
+    setLod: (nextAltitude) => {
+      altitudeM = nextAltitude;
       temples.setLod(altitudeM);
       landscape.setLod(altitudeM);
-      canopy.setLod(altitudeM);
+      canopy?.setLod(altitudeM);
     },
     findTemple: (id) => temples.instances.find((item) => item.temple.id === id),
     dispose: () => {
       landscape.dispose();
       temples.dispose();
-      canopy.dispose();
+      canopy?.dispose();
     },
   };
 }

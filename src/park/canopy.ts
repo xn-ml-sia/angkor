@@ -9,6 +9,7 @@ import {
   Object3D,
 } from "three";
 import { ANGKOR_TEMPLES } from "../data/angkorTemples";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import {
   EAST_BARAY_RING,
   JAYATATAKA_RING,
@@ -144,7 +145,7 @@ export function createParkCanopy(): ParkCanopy {
 
   const dummy = new Object3D();
   const tint = new Color();
-  let groundY = 24;
+  let groundY = BAKED_ELEVATION.groundY;
   let hillHeightAt: (x: number, z: number) => number = () => 0;
   let lastMacro = -1;
   let lastAltitude = 380;

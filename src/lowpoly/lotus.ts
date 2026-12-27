@@ -9,6 +9,7 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { facetGeometry } from "../kit/geometry";
 import { hash2, loadSiteRegions, pointInRing } from "./regions";
 
@@ -88,7 +89,7 @@ export function createLowPolyLotus(): LowPolyLotus {
 
   const dummy = new Object3D();
   const color = new Color();
-  let waterY = 23.2;
+  let waterY = BAKED_ELEVATION.waterY;
 
   const restamp = () => {
     for (let i = 0; i < positions.length; i += 1) {

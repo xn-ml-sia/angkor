@@ -13,6 +13,7 @@ import {
   Vector3,
 } from "three";
 import { moatSceneBounds, wgs84ToScene } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import {
   ANGKOR_THOM_WALLS,
   EAST_BARAY_RING,
@@ -138,8 +139,8 @@ export function createParkLandscape(): ParkLandscape {
   const dx = (maxX - minX) / cols;
   const dz = (maxZ - minZ) / rows;
 
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   let wallLift = 1;
 
   const terrainGeo = new BufferGeometry();

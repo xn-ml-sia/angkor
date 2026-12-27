@@ -6,6 +6,7 @@ import {
   Object3D,
   Vector3,
 } from "three";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { facetGeometry } from "../kit/geometry";
 import type { WindField } from "./windField";
 
@@ -37,7 +38,7 @@ export function createSwiftFlock(count = 18): SwiftFlock {
 
   const center = new Vector3();
   const dummy = new Object3D();
-  let groundY = 24;
+  let groundY = BAKED_ELEVATION.groundY;
 
   return {
     group,

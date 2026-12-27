@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { landmarkScenePosition, moatSceneBounds } from "../geo/coordinates";
+import { BAKED_ELEVATION, courtyardDeckY } from "../geo/elevation";
 import { NORTH_REFLECTION_POND } from "../geo/footprints";
 import { ringToScene } from "../reconstruction/footprintGeometry";
 import { galleryBenchmarkOrigin } from "../reconstruction/galleryBenchmark";
@@ -26,6 +27,12 @@ const sanctuary = landmarkScenePosition("centralSanctuary");
 const causeway = landmarkScenePosition("westernCauseway");
 const westGate = landmarkScenePosition("westGate");
 const courtyard = causeway.clone().lerp(westGate, 0.42);
+
+/** Local offsets from the living-courtyard origin. Kept clear of posts and the HUD. */
+export const LIVING_COURTYARD_VIEW = {
+  position: new Vector3(0.55, 3.35, 4.15),
+  target: new Vector3(0.25, 1.78, -2.2),
+};
 const moat = moatSceneBounds();
 const northPond = ringToScene(NORTH_REFLECTION_POND.outer);
 const pondCenter = northPond
@@ -44,8 +51,8 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   overview: {
     id: "overview",
     label: "Overview",
-    position: new Vector3(sanctuary.x + 420, 380, sanctuary.z + 520),
-    target: new Vector3(sanctuary.x, 28, sanctuary.z),
+    position: new Vector3(sanctuary.x + 420, BAKED_ELEVATION.groundY + 380, sanctuary.z + 520),
+    target: new Vector3(sanctuary.x, BAKED_ELEVATION.groundY + 28, sanctuary.z),
   },
   "moat-complex": {
     id: "moat-complex",
@@ -74,8 +81,16 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   "living-courtyard": {
     id: "living-courtyard",
     label: "Living Courtyard",
-    position: new Vector3(courtyard.x + 7.4, 27.6, courtyard.z + 8.8),
-    target: new Vector3(courtyard.x, 25.1, courtyard.z),
+    position: new Vector3(
+      courtyard.x + LIVING_COURTYARD_VIEW.position.x,
+      courtyardDeckY() + LIVING_COURTYARD_VIEW.position.y,
+      courtyard.z + LIVING_COURTYARD_VIEW.position.z,
+    ),
+    target: new Vector3(
+      courtyard.x + LIVING_COURTYARD_VIEW.target.x,
+      courtyardDeckY() + LIVING_COURTYARD_VIEW.target.y,
+      courtyard.z + LIVING_COURTYARD_VIEW.target.z,
+    ),
   },
   "baluster-gallery": {
     id: "baluster-gallery",
