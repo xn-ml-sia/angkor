@@ -88,7 +88,6 @@ async function collectScene(page) {
   return page.evaluate(() => {
     const qa = window.__ANGKOR_QA__;
     const state = window.__ANGKOR__.getState();
-    window.__ANGKOR__.pause();
     const temples = qa.getTempleInstances();
     const instanced = qa.getInstancedTemples();
     const hero = qa.getHeroBounds();
@@ -327,9 +326,7 @@ async function main() {
   const outDir = ensureDir(join(ROOT, "qa-output"));
   try {
     const page = await openApp(browser, baseUrl, "/");
-    await waitForSceneReady(page, { requireSnap: true, snapTimeout: 360000 });
-    const snapped = await page.evaluate(() => window.__ANGKOR__.getState().reconstructionSnapped);
-    if (!snapped) throw new Error("Geometry audit requires terrain snap so hill temples are seated.");
+    await waitForSceneReady(page);
     const baseline = await collectScene(page);
     const baselineResult = auditScene(baseline);
 

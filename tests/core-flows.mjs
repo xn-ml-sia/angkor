@@ -7,6 +7,7 @@ import {
   launchBrowser,
   openApp,
   startStaticServer,
+  waitForAnimationFrames,
   waitForSceneReady,
 } from "../scripts/qa-helpers.mjs";
 
@@ -27,16 +28,17 @@ async function testInitialLoad(page) {
   assert(current.layerMode === "lowpoly", `Expected default lowpoly, got ${current.layerMode}`);
   assert(current.timeOfDay === "golden", `Expected default golden hour, got ${current.timeOfDay}`);
   assert(current.templeCount === 104, `Expected 104 temples, got ${current.templeCount}`);
+  assert(current.worldReady === true, "World did not finish staged loading");
   const title = await page.locator("h1").innerText();
   assert(title.includes("Angkor Wat"), `Missing title, got ${title}`);
-  await page.locator("[data-layer='lowpoly']").waitFor();
-  await page.locator("[data-temple-toggle]").waitFor();
-  await page.locator("[data-credits-open]").waitFor();
+  await page.locator("[data-layer='lowpoly']").waitFor({ state: "visible" });
+  await page.locator("[data-temple-toggle]").waitFor({ state: "visible" });
+  await page.locator("[data-credits-open]").waitFor({ state: "visible" });
 }
 
 async function testLayerSwitch(page) {
   for (const mode of ["hybrid", "tiles", "lowpoly"]) {
-    await page.locator(`[data-layer='${mode}']`).click({ force: true });
+    await page.locator(`[data-layer='${mode}']`).click();
     await page.waitForFunction(
       (expected) => window.__ANGKOR__.getState().layerMode === expected,
       mode,
@@ -53,7 +55,7 @@ async function testLayerSwitch(page) {
 
 async function testTimeOfDay(page) {
   for (const tod of ["dawn", "noon", "dusk", "golden"]) {
-    await page.locator(`[data-tod='${tod}']`).click({ force: true });
+    await page.locator(`[data-tod='${tod}']`).click();
     await page.waitForFunction(
       (expected) => window.__ANGKOR__.getState().timeOfDay === expected,
       tod,
@@ -62,70 +64,69 @@ async function testTimeOfDay(page) {
 }
 
 async function testTempleSearchFlyTo(page) {
-  await page.evaluate(() => window.__ANGKOR__.resume());
-  await page.locator("[data-temple-toggle]").click({ force: true });
+  await page.locator("[data-temple-toggle]").click();
   await page.locator("[data-temple-search]").fill("Bayon");
-  await page.locator(".temple-item[data-temple-id='bayon']").waitFor();
-  await page.evaluate(() => {
-    document.querySelector(".temple-item[data-temple-id='bayon']")?.click();
-  });
-  await page.waitForTimeout(2500);
-  const current = await state(page);
-  const target = current.target;
-  const moved = Math.hypot(target[0], target[2]) > 200;
-  assert(moved, `Fly-to Bayon did not leave the Angkor Wat origin; target=${target}`);
-  const selected = await page.locator(".temple-item[data-temple-id='bayon']").count();
-  assert(selected >= 1, "Bayon search result missing");
-  await page.evaluate(() => window.__ANGKOR__.pause());
+  const bayon = page.locator(".temple-item[data-temple-id='bayon']");
+  await bayon.waitFor({ state: "visible" });
+  await waitForAnimationFrames(page, 2);
+  await bayon.click({ timeout: 300000 });
+  await page.waitForFunction(() => {
+    const target = window.__ANGKOR__.getState().target;
+    return Math.hypot(target[0], target[2]) > 200;
+  }, null, { timeout: 300000 });
 }
 
 async function testContinuousZoom(page) {
-  await page.evaluate(() => {
-    window.__ANGKOR__.resume();
-    window.__ANGKOR__.applyPreset("overview");
+  await page.locator("[data-preset='overview']").click();
+  await page.waitForFunction(() => window.__ANGKOR__.getState().preset === "overview", null, {
+    timeout: 300000,
   });
-  await page.waitForTimeout(200);
+  await waitForAnimationFrames(page, 2);
   const before = await state(page);
   const canvas = page.locator("#viewport");
   const box = await canvas.boundingBox();
   assert(box, "Viewport canvas is missing");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -1200);
-  await page.waitForTimeout(400);
-  const after = await state(page);
-  const beforeAlt = before.camera[1];
-  const afterAlt = after.camera[1];
-  assert(
-    Math.abs(afterAlt - beforeAlt) > 2 || Math.hypot(after.camera[0] - before.camera[0], after.camera[2] - before.camera[2]) > 2,
-    `Continuous zoom did not move the camera (beforeY=${beforeAlt}, afterY=${afterAlt})`,
+  await page.waitForFunction(
+    (start) => {
+      const camera = window.__ANGKOR__.getState().camera;
+      return (
+        Math.abs(camera[1] - start[1]) > 2 ||
+        Math.hypot(camera[0] - start[0], camera[2] - start[2]) > 2
+      );
+    },
+    before.camera,
+    { timeout: 300000 },
   );
-  await page.evaluate(() => window.__ANGKOR__.pause());
 }
 
 async function testWalkFly(page) {
-  await page.evaluate(() => {
-    window.__ANGKOR__.resume();
-    window.__ANGKOR__.applyPreset("living-courtyard");
+  await page.locator("[data-preset='living-courtyard']").click();
+  await page.waitForFunction(() => window.__ANGKOR__.getState().preset === "living-courtyard", null, {
+    timeout: 300000,
   });
-  await page.waitForTimeout(250);
+  await waitForAnimationFrames(page, 2);
   const before = await state(page);
-  await page.locator("#viewport").click({ position: { x: 40, y: 40 } });
+  await page.locator("#viewport").click({ position: { x: 480, y: 400 } });
   await page.keyboard.down("KeyW");
-  await page.waitForTimeout(500);
-  await page.keyboard.up("KeyW");
-  const after = await state(page);
-  const dist = Math.hypot(
-    after.camera[0] - before.camera[0],
-    after.camera[1] - before.camera[1],
-    after.camera[2] - before.camera[2],
-  );
-  assert(dist > 0.4, `Walk/fly did not move the camera (delta=${dist.toFixed(3)} m)`);
-  await page.evaluate(() => window.__ANGKOR__.pause());
+  try {
+    await page.waitForFunction(
+      (start) => {
+        const camera = window.__ANGKOR__.getState().camera;
+        return Math.hypot(camera[0] - start[0], camera[1] - start[1], camera[2] - start[2]) > 0.4;
+      },
+      before.camera,
+      { timeout: 300000 },
+    );
+  } finally {
+    await page.keyboard.up("KeyW");
+  }
 }
 
 async function testFilmMode(browser, baseUrl) {
   const page = await openApp(browser, baseUrl, "/?mode=film&headless=1&t=0");
-  await page.waitForFunction(() => window.__ANGKOR_FILM__?.ready === true, null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__ANGKOR_FILM__?.ready === true, null, { timeout: 300000 });
   const film = await page.evaluate(() => ({
     duration: window.__ANGKOR_FILM__.duration,
     fps: window.__ANGKOR_FILM__.fps,
@@ -148,15 +149,16 @@ async function testFilmMode(browser, baseUrl) {
   await page.close();
 
   const live = await openApp(browser, baseUrl, "/");
-  await waitForSceneReady(live, { snap: false });
-  await live.evaluate(() => window.__ANGKOR__.resume());
-  await live.locator("[data-film]").click({ force: true });
+  await waitForSceneReady(live);
+  await live.locator("[data-film]").click();
   await live.waitForFunction(() => document.body.classList.contains("film-mode"), null, {
-    timeout: 60000,
+    timeout: 300000,
   });
-  await live.locator("[data-film-exit]").click({ force: true });
+  await live.locator("[data-film-exit]").click();
   await live.waitForFunction(() => !document.body.classList.contains("film-mode"));
-  await live.waitForTimeout(400);
+  await live.waitForFunction(() => window.__ANGKOR__.getState().worldReady === true, null, {
+    timeout: 180000,
+  });
   const restored = await state(live);
   assert(restored.layerMode === "lowpoly", "Exiting film mode should restore low-poly");
   assert(restored.templeCount === 104, "Temple catalogue missing after film exit");
@@ -169,7 +171,7 @@ async function testFilmMode(browser, baseUrl) {
 export async function runCoreFlows({ browser, baseUrl }) {
   const results = [];
   const page = await openApp(browser, baseUrl, "/");
-  await waitForSceneReady(page, { snap: false });
+  await waitForSceneReady(page);
   const cases = [
     ["initial load", () => testInitialLoad(page)],
     ["layer switching", () => testLayerSwitch(page)],

@@ -22,9 +22,15 @@ export interface SceneProbeHost {
   camera: Camera;
   renderer: WebGLRenderer;
   reconstruction: ReconstructionLayer;
-  park: ParkWorld;
+  getPark: () => ParkWorld | null;
   lowpoly: LowPolyWorld;
   canvas: HTMLCanvasElement;
+}
+
+function requirePark(host: SceneProbeHost): ParkWorld {
+  const park = host.getPark();
+  if (!park) throw new Error("Park world is not loaded yet");
+  return park;
 }
 
 export interface TempleInstanceSample {
@@ -157,7 +163,7 @@ function sampleInstancedTemples(park: ParkWorld): InstancedTempleSample[] {
 }
 
 function terrainRoots(host: SceneProbeHost): Object3D[] {
-  return [host.lowpoly.group, host.park.landscape.group];
+  return [host.lowpoly.group, requirePark(host).landscape.group];
 }
 
 function sampleTerrain(host: SceneProbeHost, x: number, z: number): TerrainSample {
@@ -246,7 +252,7 @@ export function attachSceneProbe(host: SceneProbeHost): void {
     catalogueCount: ANGKOR_TEMPLE_COUNT,
     anchor: { ...ANGKOR_WAT_ANCHOR },
     getTempleInstances: (): TempleInstanceSample[] =>
-      host.park.temples.instances.map((instance) => {
+      requirePark(host).temples.instances.map((instance) => {
         const catalogue = wgs84ToScene({
           latDeg: instance.temple.latDeg,
           lonDeg: instance.temple.lonDeg,
@@ -269,7 +275,7 @@ export function attachSceneProbe(host: SceneProbeHost): void {
         lonDeg: temple.lonDeg,
         archetype: temple.archetype,
       })),
-    getInstancedTemples: () => sampleInstancedTemples(host.park),
+    getInstancedTemples: () => sampleInstancedTemples(requirePark(host)),
     getHeroBounds: (): BoundsSample => {
       const bounds = collectBounds(host.reconstruction.temple.group);
       return {
@@ -290,15 +296,16 @@ export function attachSceneProbe(host: SceneProbeHost): void {
       const samples: BoundsSample[] = [];
       const matrix = new Matrix4();
       const world = new Matrix4();
-      host.park.temples.group.updateMatrixWorld(true);
+      const park = requirePark(host);
+      park.temples.group.updateMatrixWorld(true);
       const stoneMeshes: InstancedMesh[] = [];
-      host.park.temples.group.traverse((object) => {
+      park.temples.group.traverse((object) => {
         if (isInstancedMesh(object) && object.name.endsWith("-stone")) {
           stoneMeshes.push(object);
         }
       });
-      const byKind = new Map<string, typeof host.park.temples.instances>();
-      for (const instance of host.park.temples.instances) {
+      const byKind = new Map<string, typeof park.temples.instances>();
+      for (const instance of park.temples.instances) {
         const list = byKind.get(instance.temple.archetype) ?? [];
         list.push(instance);
         byKind.set(instance.temple.archetype, list);
@@ -348,13 +355,13 @@ export function attachSceneProbe(host: SceneProbeHost): void {
     canvasStats: () => canvasStats(host),
     displaceTempleForSelfTest: (templeId: string, dy: number): DisplacementHandle => {
       api.restoreSelfTestDisplacement();
-      const instanced = sampleInstancedTemples(host.park).find(
+      const instanced = sampleInstancedTemples(requirePark(host)).find(
         (sample) => sample.templeId === templeId && sample.meshName.endsWith("-stone"),
       );
       if (!instanced) {
         throw new Error(`No instanced stone mesh found for ${templeId}`);
       }
-      const mesh = host.park.temples.group.getObjectByName(instanced.meshName);
+      const mesh = requirePark(host).temples.group.getObjectByName(instanced.meshName);
       if (!mesh || !isInstancedMesh(mesh)) {
         throw new Error(`Mesh ${instanced.meshName} is missing`);
       }
@@ -379,7 +386,7 @@ export function attachSceneProbe(host: SceneProbeHost): void {
     },
     restoreSelfTestDisplacement: () => {
       if (!displacement) return;
-      const mesh = host.park.temples.group.getObjectByName(displacement.meshName);
+      const mesh = requirePark(host).temples.group.getObjectByName(displacement.meshName);
       if (mesh && isInstancedMesh(mesh)) {
         const matrix = new Matrix4();
         matrix.fromArray(displacement.previous);

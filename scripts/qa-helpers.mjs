@@ -72,9 +72,9 @@ export async function launchBrowser() {
   });
 }
 
-export async function openApp(browser, baseUrl, path = "/", viewport = { width: 1280, height: 720 }) {
+export async function openApp(browser, baseUrl, path = "/", viewport = { width: 960, height: 640 }) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(300000);
   await page.goto(`${baseUrl}${path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.waitForFunction(() => window.__ANGKOR__ && window.__ANGKOR_QA__, null, {
     timeout: 180000,
@@ -82,30 +82,27 @@ export async function openApp(browser, baseUrl, path = "/", viewport = { width: 
   return page;
 }
 
-export async function waitForSceneReady(page, { snap = true, snapTimeout = 360000, requireSnap = false } = {}) {
+export async function waitForAnimationFrames(page, count = 2) {
+  await page.evaluate(async (frames) => {
+    for (let i = 0; i < frames; i += 1) {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  }, count);
+}
+
+export async function waitForSceneReady(page) {
   await page.waitForFunction(() => Boolean(window.__ANGKOR__ && window.__ANGKOR_QA__), null, {
     timeout: 180000,
   });
-  if (snap) {
-    try {
-      await page.waitForFunction(
-        () => window.__ANGKOR__?.getState?.().reconstructionSnapped === true,
-        null,
-        { timeout: snapTimeout },
-      );
-    } catch (error) {
-      if (requireSnap) throw error;
-      console.warn(
-        "Terrain snap did not finish in time; continuing against the current low-poly scene.",
-      );
-    }
-  }
+  await page.waitForFunction(() => window.__ANGKOR__?.getState?.().worldReady === true, null, {
+    timeout: 180000,
+  });
   await page.evaluate(async () => {
     if (document.fonts?.ready) {
       await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 2500))]);
     }
-    window.__ANGKOR__?.pause?.();
   });
+  await waitForAnimationFrames(page, 2);
 }
 
 export function ensureDir(path) {
