@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "name": "Planet Labs / Geofox Angkor Wat DSM",
+    "url": "https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif",
+    "format": "Cloud Optimized GeoTIFF",
+    "crs": "EPSG:32648",
+    "pixelSizeM": 0.7,
+    "verticalUnit": "metre"
+  },
+  "frame": {
+    "unitMetres": 1,
+    "originWgs84": {
+      "latDeg": 13.4125,
+      "lonDeg": 103.867,
+      "heightM": 0
+    },
+    "sceneY": "DSM height used as scene Y; tile reorientation places the site near this vertical range"
+  },
+  "method": {
+    "ground": "median of open-lawn DSM samples outside the OSM outer gallery, using the local 20th percentile when the 7 m window range exceeds 1.8 m, then +0.08 m",
+    "water": "median of water samples at or below sampledGround + 1.4 m, then +0.42 m",
+    "courtyardDsm": "DSM height at the living-courtyard origin; the stylized deck sits on groundY"
+  },
+  "sampledGroundM": 24.2849,
+  "sampledWaterM": 20.7586,
+  "groundY": 24.3649,
+  "waterY": 21.1786,
+  "courtyardDsmM": 19.3641,
+  "samples": [
+    {
+      "group": "ground",
+      "id": "galleryWestLawn",
+      "x": 146.8262,
+      "z": -4.2442,
+      "latDeg": 13.4124616,
+      "lonDeg": 103.8656443,
+      "dsmM": 24.7911,
+      "bareGroundM": 24.3751,
+      "neighborhoodRangeM": 2.1142
+    },
+    {
+      "group": "ground",
+      "id": "galleryEastLawn",
+      "x": -111.227,
+      "z": -4.2442,
+      "latDeg": 13.4124616,
+      "lonDeg": 103.868027,
+      "dsmM": 23.6773,
+      "bareGroundM": 23.6773,
+      "neighborhoodRangeM": 0.3349
+    },
+    {
+      "group": "ground",
+      "id": "galleryNorthLawn",
+      "x": 19.3382,
+      "z": 114.9782,
+      "latDeg": 13.4135393,
+      "lonDeg": 103.8668214,
+      "dsmM": 23.3341,
+      "bareGroundM": 23.3341,
+      "neighborhoodRangeM": 0.6207
+    },
+    {
+      "group": "ground",
+      "id": "gallerySouthLawn",
+      "x": 19.3382,
+      "z": -118.441,
+      "latDeg": 13.4114294,
+      "lonDeg": 103.8668214,
+      "dsmM": 24.2849,
+      "bareGroundM": 24.2849,
+      "neighborhoodRangeM": 0.791
+    },
+    {
+      "group": "water",
+      "id": "northPond",
+      "x": 263.0128,
+      "z": 57.1604,
+      "latDeg": 13.4130167,
+      "lonDeg": 103.8645715,
+      "dsmM": 21.0871
+    },
+    {
+      "group": "water",
+      "id": "southPond",
+      "x": 264.2431,
+      "z": -57.7828,
+      "latDeg": 13.4119777,
+      "lonDeg": 103.8645602,
+      "dsmM": 19.5329
+    },
+    {
+      "group": "water",
+      "id": "causewayN",
+      "x": 697.3075,
+      "z": 38.6864,
+      "latDeg": 13.4128496,
+      "lonDeg": 103.8605615,
+      "dsmM": 19.1181
+    },
+    {
+      "group": "water",
+      "id": "causewayS",
+      "x": 697.3075,
+      "z": -33.3136,
+      "latDeg": 13.4121988,
+      "lonDeg": 103.8605615,
+      "dsmM": 20.7586
+    },
+    {
+      "group": "water",
+      "id": "causewayNE",
+      "x": 745.3075,
+      "z": 30.6864,
+      "latDeg": 13.4127773,
+      "lonDeg": 103.8601183,
+      "dsmM": 20.1982
+    },
+    {
+      "group": "water",
+      "id": "causewaySW",
+      "x": 649.3075,
+      "z": -25.3136,
+      "latDeg": 13.4122711,
+      "lonDeg": 103.8610047,
+      "dsmM": 22.0393
+    },
+    {
+      "group": "courtyard",
+      "id": "courtyard",
+      "x": 641.0157,
+      "z": 2.59,
+      "latDeg": 13.4125233,
+      "lonDeg": 103.8610813,
+      "dsmM": 19.3641
+    }
+  ]
+}

@@ -12,7 +12,9 @@ import {
   ShapeGeometry,
   Vector3,
 } from "three";
+import { ANGKOR_TEMPLES } from "../data/angkorTemples";
 import { moatSceneBounds, wgs84ToScene } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import {
   ANGKOR_THOM_WALLS,
   EAST_BARAY_RING,
@@ -129,17 +131,27 @@ export function createParkLandscape(): ParkLandscape {
   group.name = "park-landscape";
   const moat = moatSceneBounds();
   const pad = 300;
-  const minX = -15000;
-  const maxX = 15000;
-  const minZ = -16000;
-  const maxZ = 22000;
-  const cols = 40;
-  const rows = 48;
+  // Keep the previous park sheet, then grow it to every catalogue temple.
+  // Chau Srei Vibol sits east of the old -15000 m edge.
+  let minX = -15000;
+  let maxX = 15000;
+  let minZ = -16000;
+  let maxZ = 22000;
+  const templeMarginM = 1600;
+  for (const temple of ANGKOR_TEMPLES) {
+    const point = wgs84ToScene({ latDeg: temple.latDeg, lonDeg: temple.lonDeg });
+    minX = Math.min(minX, point.x - templeMarginM);
+    maxX = Math.max(maxX, point.x + templeMarginM);
+    minZ = Math.min(minZ, point.z - templeMarginM);
+    maxZ = Math.max(maxZ, point.z + templeMarginM);
+  }
+  const cols = Math.max(40, Math.round((maxX - minX) / 750));
+  const rows = Math.max(48, Math.round((maxZ - minZ) / 792));
   const dx = (maxX - minX) / cols;
   const dz = (maxZ - minZ) / rows;
 
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   let wallLift = 1;
 
   const terrainGeo = new BufferGeometry();

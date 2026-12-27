@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { NORTH_REFLECTION_POND } from "../geo/footprints";
 import { ringToScene } from "../reconstruction/footprintGeometry";
 import { ACT, clampFilmTime, FILM_DURATION } from "./constants";
@@ -59,8 +60,8 @@ const pondWest0 = Math.max(...northPond.map((point) => point.x));
 
 export function defaultFilmWorld(): FilmWorldContext {
   return {
-    groundY: 24,
-    waterY: 23.2,
+    groundY: BAKED_ELEVATION.groundY,
+    waterY: BAKED_ELEVATION.waterY,
     sanctuary: sanctuary0.clone(),
     pondCenter: pondCenter0.clone(),
     pondWest: pondWest0,

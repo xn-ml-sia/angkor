@@ -9,6 +9,7 @@ import {
   Vector3,
 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
+import { courtyardDeckY } from "../geo/elevation";
 import { createCloth, type LivingCloth } from "./cloth";
 import { createGrassField } from "./grassField";
 import type { WindField } from "./windField";
@@ -18,6 +19,7 @@ export interface LivingCourtyard {
   origin: Vector3;
   update: (dt: number, wind: WindField) => void;
   reset: () => void;
+  setGroundY: (groundY: number) => void;
   snapToTerrain: (terrainRoot: Object3D) => boolean;
   tryBeginPull: (point: Vector3) => boolean;
   dragPull: (point: Vector3) => void;
@@ -29,7 +31,7 @@ export function createLivingCourtyard(): LivingCourtyard {
   const causeway = landmarkScenePosition("westernCauseway");
   const westGate = landmarkScenePosition("westGate");
   const origin = causeway.clone().lerp(westGate, 0.42);
-  origin.y = 24;
+  origin.y = courtyardDeckY();
 
   const group = new Group();
   group.name = "living-courtyard";
@@ -134,6 +136,10 @@ export function createLivingCourtyard(): LivingCourtyard {
         cloth.reset();
       }
     },
+    setGroundY: (groundY) => {
+      origin.y = courtyardDeckY(groundY);
+      group.position.y = origin.y;
+    },
     snapToTerrain: (terrainRoot) => {
       const raycaster = new Raycaster();
       const start = origin.clone();
@@ -149,9 +155,6 @@ export function createLivingCourtyard(): LivingCourtyard {
         return false;
       }
 
-      const groundY = hits[0].point.y + 0.04;
-      origin.y = groundY;
-      group.position.y = groundY;
       return true;
     },
     tryBeginPull: (point) => {

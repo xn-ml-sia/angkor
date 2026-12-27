@@ -43,7 +43,13 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>Angkor Archaeological Park OSM temple dataset</strong>
-          — 104 named Khmer temples, gates, terraces, and monuments with WGS84 coordinates retrieved 2026-12-23 from OpenStreetMap via Overpass / the OSM API (ODbL). The curated TypeScript catalogue lives in <code>src/data/angkorTemples.ts</code> and is projected into the Angkor Wat ENU scene frame at 13.4125° N, 103.8670° E. Baray rings, Angkor Thom walls, Siem Reap River, and hill anchors are likewise OSM-derived; published hill heights come from Wikipedia / APSARA.
+          — 104 named Khmer temples, gates, terraces, and monuments with WGS84 coordinates retrieved 2026-12-23 from OpenStreetMap via Overpass / the OSM API (ODbL). The curated TypeScript catalogue lives in <code>src/data/angkorTemples.ts</code> and is baked offline into scene metres at 1 unit = 1 metre, origin 13.4125° N, 103.8670° E. Baray rings, Angkor Thom walls, Siem Reap River, and hill anchors are likewise OSM-derived; published hill heights come from Wikipedia / APSARA.
+        </li>
+        <li>
+          <strong>Planet Labs / Geofox 0.7 m DSM</strong>
+          — Cloud Optimized GeoTIFF
+          <code>https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif</code>
+          (EPSG:32648). Offline samples on open lawn outside the OSM outer gallery set the default low-poly and film <code>groundY</code> / <code>waterY</code>. The 929 MB raster is not shipped; only the compact calibration is self-hosted.
         </li>
       </ul>
     </section>
@@ -52,10 +58,8 @@ export const CREDITS_HTML = `
       <h3>Planned Phase 1 sources</h3>
       <ul>
         <li>
-          <strong>Planet 0.7 m DSM &amp; COPC</strong>
-          — Cloud Optimized GeoTIFF DSM
-          <code>https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/angkor-wat-dsm.tif</code>
-          (EPSG:32648, 0.7 m posting). COPC derivatives are reserved for the local asset pipeline.
+          <strong>Planet DSM COPC</strong>
+          — COPC derivatives of the 0.7 m DSM are reserved for the local asset pipeline. The DSM itself is already sampled offline for vertical calibration.
         </li>
         <li>
           <strong>OpenStreetMap</strong>

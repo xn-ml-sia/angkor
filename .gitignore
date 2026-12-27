@@ -6,9 +6,14 @@ dist-ssr
 .film-render
 angkor-score.wav
 angkor-title-sequence*.mp4
+qa-output
+test-results
 
 # Local geospatial / heritage assets are ingested out of band.
 assets/**
 !assets/manifest.json
 !assets/README.md
 !assets/**/.gitkeep
+
+# Raw GIS / photo downloads stay out of git. Bake scripts write compact assets instead.
+.data-cache/

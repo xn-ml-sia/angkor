@@ -55,7 +55,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
       </nav>
 
       <aside class="hud-telemetry" aria-live="polite">
-        <p class="hud-status" data-status>Loading live 3D Tiles…</p>
+        <p class="hud-status" data-status>Loading Angkor Wat…</p>
         <dl>
           <div><dt>Active tiles</dt><dd data-active>0</dd></div>
           <div><dt>Loaded tiles</dt><dd data-loaded>0</dd></div>

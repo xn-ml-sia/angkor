@@ -5,6 +5,7 @@ import {
   Vector3,
 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { createKitMaterials } from "../kit/materials";
 import {
   createGalleryBenchmark,
@@ -29,6 +30,7 @@ export interface ReconstructionLayer {
   waterY: number;
   snapped: boolean;
   update: (time: number) => void;
+  applyElevation: (nextGround: number, nextWater: number) => void;
   snapToTerrain: (terrainRoot: Object3D) => boolean;
   setMode: (mode: ReconstructionLayerMode, tilesRoot: Object3D) => void;
   getMode: () => ReconstructionLayerMode;
@@ -51,6 +53,26 @@ function sampleHeight(
   return hits[0]?.point.y ?? null;
 }
 
+/** Lowest hit in a 2 m cross: live tiles are a surface model, so canopy sits above bare ground. */
+function sampleBareGround(
+  terrainRoot: Object3D,
+  x: number,
+  z: number,
+): number | null {
+  const offsets: Array<[number, number]> = [
+    [0, 0],
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+  ];
+  const hits = offsets
+    .map(([dx, dz]) => sampleHeight(terrainRoot, x + dx, z + dz))
+    .filter((value): value is number => value !== null);
+  if (hits.length === 0) return null;
+  return Math.min(...hits);
+}
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -69,8 +91,8 @@ export function createReconstructionLayer(): ReconstructionLayer {
   group.add(massing.group, temple.group, gallery.group, water.group);
 
   let mode: ReconstructionLayerMode = "lowpoly";
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   let snapped = false;
 
   const applyHeights = () => {
@@ -99,11 +121,23 @@ export function createReconstructionLayer(): ReconstructionLayer {
     update: (time) => {
       water.update(time);
     },
+    applyElevation: (nextGround, nextWater) => {
+      groundY = nextGround;
+      waterY = nextWater;
+      applyHeights();
+    },
     snapToTerrain: (terrainRoot) => {
-      const groundSamples = massing.samplePoints.ground
-        .map((point) => sampleHeight(terrainRoot, point.x, point.z))
+      const rawGround = massing.samplePoints.ground
+        .map((point) => sampleBareGround(terrainRoot, point.x, point.z))
         .filter((value): value is number => value !== null);
-      const sampledGround = median(groundSamples);
+      const rawMedian = median(rawGround);
+      // Live tiles are a surface model: drop hits that sit on canopy or masonry
+      // well above the open-lawn median.
+      const groundSamples =
+        rawMedian === null
+          ? []
+          : rawGround.filter((value) => value <= rawMedian + 2.5);
+      const sampledGround = median(groundSamples.length > 0 ? groundSamples : rawGround);
       if (sampledGround === null) {
         return false;
       }

@@ -14,6 +14,9 @@ import {
   pointInRing,
   type SiteRegions,
 } from "./regions";
+import { PARK_HILLS } from "../data/parkFeatures";
+import { wgs84ToScene } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 
 export interface LowPolyTerrain {
   mesh: Mesh;
@@ -51,7 +54,63 @@ export function terrainHeightAt(
   waterY: number,
   regions: SiteRegions,
 ): number {
-  return heightFor(classify(x, z, regions), x, z, groundY, waterY);
+  return heightFor(classify(x, z, regions), x, z, groundY, waterY, regions);
+}
+
+function distanceToSegment(
+  x: number,
+  z: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lengthSq = dx * dx + dz * dz;
+  const t = lengthSq > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lengthSq)) : 0;
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+}
+
+function distanceToRing(x: number, z: number, ring: SiteRegions["northPond"]): number {
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i];
+    const b = ring[j];
+    if (!a || !b) continue;
+    nearest = Math.min(nearest, distanceToSegment(x, z, a.x, a.z, b.x, b.z));
+  }
+  return nearest;
+}
+
+function distanceToWater(x: number, z: number, regions: SiteRegions): number {
+  const pond = Math.min(
+    distanceToRing(x, z, regions.northPond),
+    distanceToRing(x, z, regions.southPond),
+  );
+  const { moat, island } = regions;
+  const outsideMoat =
+    x < moat.min.x || x > moat.max.x || z < moat.min.z || z > moat.max.z;
+  const moatEdge = outsideMoat
+    ? Math.hypot(
+        x < moat.min.x ? moat.min.x - x : x > moat.max.x ? x - moat.max.x : 0,
+        z < moat.min.z ? moat.min.z - z : z > moat.max.z ? z - moat.max.z : 0,
+      )
+    : pointInRing(x, z, island)
+      ? distanceToRing(x, z, island)
+      : 0;
+  return Math.min(pond, moatEdge);
+}
+
+function shoreWeight(distanceM: number): number {
+  // The site mesh is coarse, so a pond-edge camera can sit on a triangle whose
+  // vertices are 50–80 m away. Blend far enough that those vertices drop too.
+  const inner = 18;
+  const outer = 120;
+  if (distanceM <= inner) return 1;
+  if (distanceM >= outer) return 0;
+  const t = (distanceM - inner) / (outer - inner);
+  return 1 - t * t * (3 - 2 * t);
 }
 
 function heightFor(
@@ -60,13 +119,23 @@ function heightFor(
   z: number,
   groundY: number,
   waterY: number,
+  regions: SiteRegions,
 ): number {
   const n = hash2(x * 0.07, z * 0.07);
   const roll = hash2(x * 0.018 + 4, z * 0.021);
   if (kind === "pond" || kind === "moat") return waterY - 1.15;
   if (kind === "causeway") return groundY + 0.22 + n * 0.08;
-  if (kind === "island") return groundY - 0.06 + n * 0.16;
-  return groundY - 0.72 + roll * 1.35 + n * 0.28;
+  // Measured lawn and water now differ by about 3.2 m. Keep the temple island
+  // on groundY, but drop the pond and moat banks to the old water-relative
+  // shore so the low film and Reflection Pond cameras still see open water.
+  const shoreY = waterY + 0.16 + roll * 0.42 + n * 0.1;
+  const shore = shoreWeight(distanceToWater(x, z, regions));
+  if (kind === "island") {
+    const islandY = groundY - 0.06 + n * 0.16;
+    return islandY * (1 - shore) + Math.min(islandY, shoreY) * shore;
+  }
+  const parkY = groundY - 0.72 + roll * 1.35 + n * 0.28;
+  return parkY * (1 - shore) + Math.min(parkY, shoreY) * shore;
 }
 
 function colorFor(
@@ -93,29 +162,41 @@ function colorFor(
   target.copy(BANK);
 }
 
+const HILL_CENTERS = PARK_HILLS.map((hill) => {
+  const center = wgs84ToScene({ latDeg: hill.latDeg, lonDeg: hill.lonDeg });
+  return { x: center.x, z: center.z, radiusM: hill.radiusM };
+});
+
+function onParkHill(x: number, z: number): boolean {
+  return HILL_CENTERS.some((hill) => Math.hypot(x - hill.x, z - hill.z) < hill.radiusM);
+}
+
 export function createLowPolyTerrain(): LowPolyTerrain {
   const regions = loadSiteRegions();
-  const pad = 340;
+  // Park terrain drops triangles whose centroid falls in the Wat apron, and those
+  // coarse triangles overhang the apron by hundreds of metres. Keep this mesh
+  // large enough to cover that overhang so the two grounds meet.
+  const pad = 1200;
   const minX = regions.moat.min.x - pad;
   const maxX = regions.moat.max.x + pad;
   const minZ = regions.moat.min.z - pad;
   const maxZ = regions.moat.max.z + pad;
-  const cols = 22;
-  const rows = 20;
+  const cols = Math.max(22, Math.round((maxX - minX) / 100));
+  const rows = Math.max(20, Math.round((maxZ - minZ) / 100));
   const dx = (maxX - minX) / cols;
   const dz = (maxZ - minZ) / rows;
 
   const positions: number[] = [];
   const colors: number[] = [];
   const color = new Color();
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
 
   const vertex = (ix: number, iz: number): [number, number, number] => {
     const x = minX + ix * dx + (hash2(ix, iz) - 0.5) * dx * 0.16;
     const z = minZ + iz * dz + (hash2(iz, ix + 9) - 0.5) * dz * 0.16;
     const kind = classify(x, z, regions);
-    return [x, heightFor(kind, x, z, groundY, waterY), z];
+    return [x, heightFor(kind, x, z, groundY, waterY, regions), z];
   };
 
   const pushTri = (
@@ -126,7 +207,17 @@ export function createLowPolyTerrain(): LowPolyTerrain {
     const cx = (a[0] + b[0] + c[0]) / 3;
     const cz = (a[2] + b[2] + c[2]) / 3;
     const kind = classify(cx, cz, regions);
-    if (kind === "pond" || kind === "moat") return;
+    const wet = (point: [number, number, number]) => {
+      const pointKind = classify(point[0], point[2], regions);
+      return pointKind === "pond" || pointKind === "moat";
+    };
+    // Drop a triangle only when it lies entirely in water. A centroid inside the
+    // pond can still cover the dry bank, and skipping those left a gap that
+    // showed the background along the far shore.
+    if ((kind === "pond" || kind === "moat") && wet(a) && wet(b) && wet(c)) return;
+    // Phnom Bakheng sits on its own hill mesh. A flat sheet through that hill
+    // would hide the real ground under the temple.
+    if (onParkHill(cx, cz)) return;
     colorFor(kind, cx, cz, color);
     for (const point of [a, b, c]) {
       positions.push(point[0], point[1], point[2]);

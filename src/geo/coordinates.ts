@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { lookupBakedScene } from "./bakedPoints";
 import { ANGKOR_WAT_ANCHOR, LANDMARKS, MOAT_PERIMETER } from "./landmarks";
 import {
   degToRad,
@@ -10,13 +11,20 @@ import {
 /**
  * Local metric frame used by the live reconstruction.
  *
+ * 1 scene unit = 1 metre. Origin is Angkor Wat at 13.4125° N, 103.8670° E.
+ *
  * After NASA 3DTilesRendererJS ReorientationPlugin placement at the site
  * anchor, the Three.js scene is:
  *   +X west, +Y up, +Z north.
  *
  * The Planet / Geofox tileset itself stores a local ENU box
  * (X east, Y north, Z up) and a root.transform into WGS84 ECEF.
+ *
+ * Published WGS84 points are baked offline into `src/data/angkorGeo.json`.
+ * Runtime placement prefers that compact table and only falls back to the
+ * live projection for coordinates that were not part of the bake.
  */
+export const SCENE_UNIT_METRES = 1;
 export const SCENE_AXES = {
   x: "west",
   y: "up",
@@ -43,6 +51,10 @@ export function wgs84ToScene(
   coord: GeodeticCoordinate,
   target = new Vector3(),
 ): Vector3 {
+  const baked = lookupBakedScene(coord);
+  if (baked) {
+    return target.set(baked[0], baked[1], baked[2]);
+  }
   return enuToScene(wgs84ToEnu(coord), target);
 }
 

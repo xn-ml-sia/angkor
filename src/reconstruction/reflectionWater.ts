@@ -70,6 +70,7 @@ export interface ReflectionWater {
   setVisible: (visible: boolean) => void;
   setHeadlessQuality: () => void;
   setPreviewQuality: () => void;
+  reflectors: Reflector[];
   dispose: () => void;
 }
 
@@ -217,6 +218,7 @@ export function createReflectionWater(): ReflectionWater {
       north.visible = false;
       westernMoat.visible = false;
     },
+    reflectors,
     dispose: () => {
       for (const reflector of reflectors) {
         reflector.geometry.dispose();
