@@ -7,7 +7,9 @@
       "lonDeg": 103.867,
       "heightM": 0
     },
-    "localFrame": "Three.js Y-up after reorientation: +X west, +Y up, +Z north"
+    "localFrame": "Three.js Y-up after reorientation: +X west, +Y up, +Z north",
+    "unitMetres": 1,
+    "bakedGeo": "src/data/angkorGeo.json"
   },
   "live": [
     {

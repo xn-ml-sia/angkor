@@ -43,7 +43,7 @@ export const CREDITS_HTML = `
         </li>
         <li>
           <strong>Angkor Archaeological Park OSM temple dataset</strong>
-          — 104 named Khmer temples, gates, terraces, and monuments with WGS84 coordinates retrieved 2026-12-23 from OpenStreetMap via Overpass / the OSM API (ODbL). The curated TypeScript catalogue lives in <code>src/data/angkorTemples.ts</code> and is projected into the Angkor Wat ENU scene frame at 13.4125° N, 103.8670° E. Baray rings, Angkor Thom walls, Siem Reap River, and hill anchors are likewise OSM-derived; published hill heights come from Wikipedia / APSARA.
+          — 104 named Khmer temples, gates, terraces, and monuments with WGS84 coordinates retrieved 2026-12-23 from OpenStreetMap via Overpass / the OSM API (ODbL). The curated TypeScript catalogue lives in <code>src/data/angkorTemples.ts</code> and is baked offline into scene metres at 1 unit = 1 metre, origin 13.4125° N, 103.8670° E. Baray rings, Angkor Thom walls, Siem Reap River, and hill anchors are likewise OSM-derived; published hill heights come from Wikipedia / APSARA.
         </li>
       </ul>
     </section>

@@ -36,7 +36,7 @@ The production bundle uses relative asset paths (`base: './'`). Pushes to `main`
 
 ## Data
 
-The viewport streams:
+The default low-poly view uses compact, self-hosted geospatial tables baked by `npm run bake:geo` (`src/data/angkorGeo.json`). Hybrid and 3D Tiles still stream:
 
 `https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json`
 
