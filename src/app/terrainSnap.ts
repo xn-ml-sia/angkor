@@ -12,6 +12,7 @@ export interface TerrainSnapState {
   courtyardSnapped: boolean;
   reconstructionSnapped: boolean;
   lastSnapLoadedTiles: number;
+  lastSnapActiveTiles: number;
 }
 
 export interface TerrainSnapTargets {
@@ -42,7 +43,13 @@ export function applyTerrainSnap(
     reconstructionApplied: false,
   };
   if (!targets.tileset.loaded) return result;
-  if (telemetry.loadedTiles <= 4 || telemetry.loadedTiles === state.lastSnapLoadedTiles) {
+  // Coarse parent tiles (about 2 active meshes) snap several metres low.
+  // Wait until the temple neighbourhood has refined meshes before sampling.
+  if (
+    telemetry.activeTiles < 12 ||
+    telemetry.loadedTiles <= 4 ||
+    telemetry.activeTiles === state.lastSnapActiveTiles
+  ) {
     return result;
   }
 
@@ -52,6 +59,7 @@ export function applyTerrainSnap(
     result.courtyardApplied = true;
     state.courtyardSnapped = true;
     state.lastSnapLoadedTiles = telemetry.loadedTiles;
+    state.lastSnapActiveTiles = telemetry.activeTiles;
   }
 
   const reconstructionSnapped = targets.reconstruction.snapToTerrain(targets.tileset.tilesRoot);
@@ -60,11 +68,13 @@ export function applyTerrainSnap(
     result.reconstructionApplied = true;
     state.reconstructionSnapped = true;
     state.lastSnapLoadedTiles = telemetry.loadedTiles;
+    state.lastSnapActiveTiles = telemetry.activeTiles;
     syncPresetElevations(targets.reconstruction.groundY, targets.reconstruction.waterY);
     targets.lowpoly.setHeights(targets.reconstruction.groundY, targets.reconstruction.waterY);
     targets.park?.setHeights(targets.reconstruction.groundY, targets.reconstruction.waterY);
     targets.swifts.setCenter(targets.sanctuary, targets.reconstruction.groundY);
     targets.ripples.setWaterY(targets.reconstruction.waterY);
+    targets.courtyard.setGroundY(targets.reconstruction.groundY);
   }
 
   return result;

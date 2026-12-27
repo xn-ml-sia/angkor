@@ -5,6 +5,7 @@ import {
   Vector3,
 } from "three";
 import { landmarkScenePosition } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { createKitMaterials } from "../kit/materials";
 import {
   createGalleryBenchmark,
@@ -29,6 +30,7 @@ export interface ReconstructionLayer {
   waterY: number;
   snapped: boolean;
   update: (time: number) => void;
+  applyElevation: (nextGround: number, nextWater: number) => void;
   snapToTerrain: (terrainRoot: Object3D) => boolean;
   setMode: (mode: ReconstructionLayerMode, tilesRoot: Object3D) => void;
   getMode: () => ReconstructionLayerMode;
@@ -69,8 +71,8 @@ export function createReconstructionLayer(): ReconstructionLayer {
   group.add(massing.group, temple.group, gallery.group, water.group);
 
   let mode: ReconstructionLayerMode = "lowpoly";
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   let snapped = false;
 
   const applyHeights = () => {
@@ -98,6 +100,11 @@ export function createReconstructionLayer(): ReconstructionLayer {
     },
     update: (time) => {
       water.update(time);
+    },
+    applyElevation: (nextGround, nextWater) => {
+      groundY = nextGround;
+      waterY = nextWater;
+      applyHeights();
     },
     snapToTerrain: (terrainRoot) => {
       const groundSamples = massing.samplePoints.ground

@@ -6,7 +6,9 @@
  * projects every published coordinate into the Angkor Wat frame
  * (1 unit = 1 metre, origin 13.4125° N, 103.8670° E) and writes:
  *   - src/data/angkorGeo.json  (runtime lookup; no geodetic math in the browser)
- *   - public/data/angkor-geo.json (same payload, self-hosted static copy)
+ *
+ * Elevation calibration is a separate bake (`npm run bake:elevation`) because
+ * it samples the Planet DSM rather than the OSM catalogues.
  *
  * Raw downloads, if a later ingest fetches them, belong in gitignored .data-cache/.
  * Do not invent coordinates here.
@@ -224,12 +226,9 @@ async function main() {
 
   const json = `${JSON.stringify(payload)}\n`;
   const srcOut = join(ROOT, "src/data/angkorGeo.json");
-  const publicOut = join(ROOT, "public/data/angkor-geo.json");
   mkdirSync(dirname(srcOut), { recursive: true });
-  mkdirSync(dirname(publicOut), { recursive: true });
   mkdirSync(join(ROOT, ".data-cache"), { recursive: true });
   writeFileSync(srcOut, json);
-  writeFileSync(publicOut, json);
   console.log(
     `Baked ${payload.pointCount} scene points and ${payload.templeCount} temples → src/data/angkorGeo.json`,
   );

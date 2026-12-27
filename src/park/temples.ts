@@ -13,6 +13,7 @@ import {
   type TempleArchetype,
 } from "../data/angkorTemples";
 import { wgs84ToScene } from "../geo/coordinates";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import {
   archetypeVisitDistance,
   archetypeVisitHeight,
@@ -121,7 +122,7 @@ export function createParkTemples(): ParkTemples {
     make(meshes.accent, kind === "walled-monastery" ? treeMat : accentMat, `${kind}-accent`);
   }
 
-  let groundY = 24;
+  let groundY = BAKED_ELEVATION.groundY;
   let hillHeightAt: (x: number, z: number) => number = () => 0;
   let lastMacro = -1;
   let lastAltitude = 380;

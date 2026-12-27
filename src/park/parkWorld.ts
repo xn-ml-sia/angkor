@@ -1,5 +1,6 @@
 import { Group } from "three";
 import { ANGKOR_TEMPLE_COUNT } from "../data/angkorTemples";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { createParkCanopy, type ParkCanopy } from "./canopy";
 import { createParkLandscape, type ParkLandscape } from "./landscape";
 import { createParkTemples, type ParkTempleInstance, type ParkTemples } from "./temples";
@@ -27,8 +28,8 @@ export function createParkWorld(options?: { deferCanopy?: boolean }): ParkWorld 
   group.add(landscape.group, temples.group);
 
   let canopy: ParkCanopy | null = null;
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
   let altitudeM = 380;
 
   const attachCanopy = () => {

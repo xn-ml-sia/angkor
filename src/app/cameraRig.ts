@@ -109,8 +109,8 @@ export class CameraRig {
   syncCourtyardPreset(origin: Vector3, applyCamera: boolean): void {
     const preset = CAMERA_PRESETS["living-courtyard"];
     const ground = origin.y;
-    preset.target.set(origin.x, ground + 1.15, origin.z);
-    preset.position.set(origin.x + 5.6, ground + 2.35, origin.z + 6.8);
+    preset.target.set(origin.x - 0.2, ground + 1.15, origin.z - 1.4);
+    preset.position.set(origin.x + 3.8, ground + 1.85, origin.z + 3.4);
     if (applyCamera && this.activePreset === "living-courtyard" && !this.tween) {
       this.camera.position.copy(preset.position);
       this.controls.target.copy(preset.target);

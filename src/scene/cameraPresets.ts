@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { landmarkScenePosition, moatSceneBounds } from "../geo/coordinates";
+import { BAKED_ELEVATION, courtyardDeckY } from "../geo/elevation";
 import { NORTH_REFLECTION_POND } from "../geo/footprints";
 import { ringToScene } from "../reconstruction/footprintGeometry";
 import { galleryBenchmarkOrigin } from "../reconstruction/galleryBenchmark";
@@ -44,8 +45,8 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   overview: {
     id: "overview",
     label: "Overview",
-    position: new Vector3(sanctuary.x + 420, 380, sanctuary.z + 520),
-    target: new Vector3(sanctuary.x, 28, sanctuary.z),
+    position: new Vector3(sanctuary.x + 420, BAKED_ELEVATION.groundY + 380, sanctuary.z + 520),
+    target: new Vector3(sanctuary.x, BAKED_ELEVATION.groundY + 28, sanctuary.z),
   },
   "moat-complex": {
     id: "moat-complex",
@@ -74,8 +75,12 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   "living-courtyard": {
     id: "living-courtyard",
     label: "Living Courtyard",
-    position: new Vector3(courtyard.x + 7.4, 27.6, courtyard.z + 8.8),
-    target: new Vector3(courtyard.x, 25.1, courtyard.z),
+    position: new Vector3(
+      courtyard.x + 3.8,
+      courtyardDeckY() + 1.85,
+      courtyard.z + 3.4,
+    ),
+    target: new Vector3(courtyard.x - 0.2, courtyardDeckY() + 1.15, courtyard.z - 1.4),
   },
   "baluster-gallery": {
     id: "baluster-gallery",

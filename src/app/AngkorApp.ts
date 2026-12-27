@@ -16,6 +16,10 @@ import { ANGKOR_TEMPLE_COUNT, type AngkorTemple } from "../data/angkorTemples";
 import { assertBakedFrame } from "../geo/bakedPoints";
 import { landmarkScenePosition } from "../geo/coordinates";
 import {
+  assertBakedElevation,
+  BAKED_ELEVATION,
+} from "../geo/elevation";
+import {
   createGalleryAtmosphere,
   type GalleryAtmosphere,
 } from "../living/galleryAtmosphere";
@@ -30,7 +34,7 @@ import {
   type ReconstructionLayer,
   type ReconstructionLayerMode,
 } from "../reconstruction/reconstructionLayer";
-import { type CameraPresetId } from "../scene/cameraPresets";
+import { syncPresetElevations, type CameraPresetId } from "../scene/cameraPresets";
 import { addSceneLights, applyAtmosphere } from "../scene/lighting";
 import { CAMERA_FAR, CAMERA_NEAR } from "../tiles/tilesetInspection";
 import { TilesetHost } from "../tiles/tilesetHost";
@@ -77,6 +81,7 @@ export class AngkorApp {
     courtyardSnapped: false,
     reconstructionSnapped: false,
     lastSnapLoadedTiles: 0,
+    lastSnapActiveTiles: 0,
   };
   private timeOfDay: TimeOfDayId = "golden";
   private running = false;
@@ -96,6 +101,7 @@ export class AngkorApp {
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
+    assertBakedElevation();
     this.canvas = canvas;
     this.hudRootEl = hudRoot;
     const params = new URLSearchParams(window.location.search);
@@ -144,11 +150,17 @@ export class AngkorApp {
     this.scene.add(this.galleryAir.group);
 
     this.lowpoly = createLowPolyWorld({ deferFoliage: true });
+    this.lowpoly.setHeights(this.reconstruction.groundY, this.reconstruction.waterY);
     this.scene.add(this.lowpoly.group);
     this.swifts = createSwiftFlock();
+    this.swifts.setCenter(this.sanctuary, this.reconstruction.groundY);
     this.scene.add(this.swifts.group);
     this.ripples = createLotusRipples(this.lowpoly.lotusPositions);
+    this.ripples.setWaterY(this.reconstruction.waterY);
     this.scene.add(this.ripples.group);
+    this.courtyard.setGroundY(this.reconstruction.groundY);
+    syncPresetElevations(this.reconstruction.groundY, this.reconstruction.waterY);
+    this.cameraRig.syncCourtyardPreset(this.courtyard.origin, false);
     this.sound = createSpatialSoundscape();
     this.courtyardInput = new CourtyardInput(
       this.canvas,
@@ -157,6 +169,7 @@ export class AngkorApp {
       this.courtyard,
       this.wind,
     );
+    this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
 
     this.hud = mountHud(hudRoot, {
       onPreset: (id) => this.applyPreset(id, true),
@@ -413,6 +426,7 @@ export class AngkorApp {
   private handleTerrainSnap(filmMode: boolean): void {
     const telemetry = this.tileset.getTelemetry();
     this.hud.setTelemetry(telemetry, this.camera.position.y);
+    if (filmMode || this.layerMode === "lowpoly") return;
     const shouldSnap =
       this.tileset.loaded &&
       telemetry.loadedTiles > 4 &&
@@ -428,7 +442,7 @@ export class AngkorApp {
       ripples: this.ripples,
       sanctuary: this.sanctuary,
     });
-    if (result.courtyardApplied) {
+    if (result.courtyardApplied || result.reconstructionApplied) {
       this.cameraRig.syncCourtyardPreset(this.courtyard.origin, result.courtyardFirst);
       this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
     }
@@ -542,10 +556,27 @@ export class AngkorApp {
     this.courtyard.group.visible = mode !== "tiles";
     this.hud.setLayerMode(mode);
     if (mode === "lowpoly") {
+      this.restoreBakedElevation();
       this.hud.setStatus(
         this.worldReady ? "Stylized low-poly Angkor Wat" : "Loading Angkor Wat…",
       );
     }
+  }
+
+  private restoreBakedElevation(): void {
+    this.reconstruction.applyElevation(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
+    this.lowpoly.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
+    this.park?.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
+    this.swifts.setCenter(this.sanctuary, BAKED_ELEVATION.groundY);
+    this.ripples.setWaterY(BAKED_ELEVATION.waterY);
+    this.courtyard.setGroundY(BAKED_ELEVATION.groundY);
+    this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
+    syncPresetElevations(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
+    this.cameraRig.syncCourtyardPreset(this.courtyard.origin, false);
+    this.snap.reconstructionSnapped = false;
+    this.snap.courtyardSnapped = false;
+    this.snap.lastSnapLoadedTiles = 0;
+    this.snap.lastSnapActiveTiles = 0;
   }
 
   private setTimeOfDay(id: TimeOfDayId): void {

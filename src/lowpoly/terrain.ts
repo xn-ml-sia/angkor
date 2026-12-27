@@ -14,6 +14,7 @@ import {
   pointInRing,
   type SiteRegions,
 } from "./regions";
+import { BAKED_ELEVATION } from "../geo/elevation";
 
 export interface LowPolyTerrain {
   mesh: Mesh;
@@ -108,8 +109,8 @@ export function createLowPolyTerrain(): LowPolyTerrain {
   const positions: number[] = [];
   const colors: number[] = [];
   const color = new Color();
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
 
   const vertex = (ix: number, iz: number): [number, number, number] => {
     const x = minX + ix * dx + (hash2(ix, iz) - 0.5) * dx * 0.16;

@@ -2,6 +2,7 @@ import { Group, Vector3 } from "three";
 import type { WindField } from "../living/windField";
 import { createLowPolyFoliage } from "./foliage";
 import { createLowPolyLotus } from "./lotus";
+import { BAKED_ELEVATION } from "../geo/elevation";
 import { createLowPolyTerrain } from "./terrain";
 
 export interface LowPolyWorld {
@@ -23,8 +24,8 @@ export function createLowPolyWorld(options?: { deferFoliage?: boolean }): LowPol
   group.add(terrain.mesh, lotus.group);
 
   let foliage: ReturnType<typeof createLowPolyFoliage> | null = null;
-  let groundY = 24;
-  let waterY = 23.2;
+  let groundY = BAKED_ELEVATION.groundY;
+  let waterY = BAKED_ELEVATION.waterY;
 
   const attachFoliage = () => {
     if (foliage) return;
