@@ -6,6 +6,8 @@ dist-ssr
 .film-render
 angkor-score.wav
 angkor-title-sequence*.mp4
+qa-output
+test-results
 
 # Local geospatial / heritage assets are ingested out of band.
 assets/**

@@ -47,6 +47,7 @@ import {
   setTempleShadowFrustum,
   setTempleSunAppearance,
 } from "../scene/lighting";
+import { attachSceneProbe } from "../qa/sceneProbe";
 import { CAMERA_FAR, CAMERA_NEAR } from "../tiles/tilesetInspection";
 import { createAngkorTileset, type AngkorTileset } from "../tiles/createTileset";
 import { mountHud, type HudHandles } from "../ui/hud";
@@ -247,6 +248,15 @@ export class AngkorApp {
     });
 
     this.exposeDebugApi();
+    attachSceneProbe({
+      scene: this.scene,
+      camera: this.camera,
+      renderer: this.renderer,
+      reconstruction: this.reconstruction,
+      park: this.park,
+      lowpoly: this.lowpoly,
+      canvas: this.canvas,
+    });
   }
 
   start(): void {
