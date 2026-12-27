@@ -52,7 +52,63 @@ export function terrainHeightAt(
   waterY: number,
   regions: SiteRegions,
 ): number {
-  return heightFor(classify(x, z, regions), x, z, groundY, waterY);
+  return heightFor(classify(x, z, regions), x, z, groundY, waterY, regions);
+}
+
+function distanceToSegment(
+  x: number,
+  z: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lengthSq = dx * dx + dz * dz;
+  const t = lengthSq > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lengthSq)) : 0;
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+}
+
+function distanceToRing(x: number, z: number, ring: SiteRegions["northPond"]): number {
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i];
+    const b = ring[j];
+    if (!a || !b) continue;
+    nearest = Math.min(nearest, distanceToSegment(x, z, a.x, a.z, b.x, b.z));
+  }
+  return nearest;
+}
+
+function distanceToWater(x: number, z: number, regions: SiteRegions): number {
+  const pond = Math.min(
+    distanceToRing(x, z, regions.northPond),
+    distanceToRing(x, z, regions.southPond),
+  );
+  const { moat, island } = regions;
+  const outsideMoat =
+    x < moat.min.x || x > moat.max.x || z < moat.min.z || z > moat.max.z;
+  const moatEdge = outsideMoat
+    ? Math.hypot(
+        x < moat.min.x ? moat.min.x - x : x > moat.max.x ? x - moat.max.x : 0,
+        z < moat.min.z ? moat.min.z - z : z > moat.max.z ? z - moat.max.z : 0,
+      )
+    : pointInRing(x, z, island)
+      ? distanceToRing(x, z, island)
+      : 0;
+  return Math.min(pond, moatEdge);
+}
+
+function shoreWeight(distanceM: number): number {
+  // The site mesh is coarse, so a pond-edge camera can sit on a triangle whose
+  // vertices are 50–80 m away. Blend far enough that those vertices drop too.
+  const inner = 18;
+  const outer = 120;
+  if (distanceM <= inner) return 1;
+  if (distanceM >= outer) return 0;
+  const t = (distanceM - inner) / (outer - inner);
+  return 1 - t * t * (3 - 2 * t);
 }
 
 function heightFor(
@@ -61,13 +117,23 @@ function heightFor(
   z: number,
   groundY: number,
   waterY: number,
+  regions: SiteRegions,
 ): number {
   const n = hash2(x * 0.07, z * 0.07);
   const roll = hash2(x * 0.018 + 4, z * 0.021);
   if (kind === "pond" || kind === "moat") return waterY - 1.15;
   if (kind === "causeway") return groundY + 0.22 + n * 0.08;
-  if (kind === "island") return groundY - 0.06 + n * 0.16;
-  return groundY - 0.72 + roll * 1.35 + n * 0.28;
+  // Measured lawn and water now differ by about 3.2 m. Keep the temple island
+  // on groundY, but drop the pond and moat banks to the old water-relative
+  // shore so the low film and Reflection Pond cameras still see open water.
+  const shoreY = waterY + 0.16 + roll * 0.42 + n * 0.1;
+  const shore = shoreWeight(distanceToWater(x, z, regions));
+  if (kind === "island") {
+    const islandY = groundY - 0.06 + n * 0.16;
+    return islandY * (1 - shore) + Math.min(islandY, shoreY) * shore;
+  }
+  const parkY = groundY - 0.72 + roll * 1.35 + n * 0.28;
+  return parkY * (1 - shore) + Math.min(parkY, shoreY) * shore;
 }
 
 function colorFor(
@@ -116,7 +182,7 @@ export function createLowPolyTerrain(): LowPolyTerrain {
     const x = minX + ix * dx + (hash2(ix, iz) - 0.5) * dx * 0.16;
     const z = minZ + iz * dz + (hash2(iz, ix + 9) - 0.5) * dz * 0.16;
     const kind = classify(x, z, regions);
-    return [x, heightFor(kind, x, z, groundY, waterY), z];
+    return [x, heightFor(kind, x, z, groundY, waterY, regions), z];
   };
 
   const pushTri = (
