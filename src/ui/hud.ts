@@ -88,6 +88,7 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
         <button type="button" class="credits-open" data-sound>Sound Off</button>
         <button type="button" class="credits-open" data-reverse-wind>Reverse wind</button>
         <button type="button" class="credits-open film-launch" data-film>Title Sequence (90s)</button>
+        <button type="button" class="credits-open write-launch" data-write>Write an Island</button>
         <button type="button" class="credits-open" data-credits-open>Credits &amp; Data Sources</button>
       </aside>
     </div>
@@ -145,6 +146,15 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     .querySelector("[data-reverse-wind]")
     ?.addEventListener("click", () => callbacks.onReverseWind());
   root.querySelector("[data-film]")?.addEventListener("click", () => callbacks.onFilmMode());
+  root.querySelector("[data-write]")?.addEventListener("click", () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", "write");
+    url.searchParams.delete("demo");
+    url.searchParams.delete("headless");
+    url.searchParams.delete("preview");
+    url.searchParams.delete("t");
+    window.location.assign(`${url.pathname}${url.search}${url.hash}`);
+  });
 
   return {
     setActivePreset: (id) => {

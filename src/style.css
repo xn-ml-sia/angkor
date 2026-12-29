@@ -299,9 +299,120 @@ body,
   margin-top: 8px;
 }
 
-.film-launch {
+.film-launch,
+.write-launch {
   border-color: rgba(215, 178, 122, 0.55);
   color: var(--accent-strong);
+}
+
+body.write-mode #hud-root {
+  pointer-events: none;
+}
+
+.warm-mode {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  color: #f7efe2;
+}
+
+.warm-chrome,
+.warm-hint,
+.warm-input,
+.warm-mode button {
+  pointer-events: auto;
+}
+
+.warm-chrome {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.warm-kicker {
+  margin: 0;
+  flex: 1;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(18px, 3vw, 28px);
+  text-shadow: 0 2px 16px rgba(12, 28, 36, 0.45);
+}
+
+.warm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.warm-back,
+.warm-actions button {
+  appearance: none;
+  border: 1px solid rgba(247, 239, 226, 0.28);
+  background: rgba(16, 28, 34, 0.48);
+  color: #f7efe2;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+
+.warm-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: max(128px, calc(env(safe-area-inset-bottom) + 118px));
+  margin: 0;
+  text-align: center;
+  color: rgba(247, 239, 226, 0.78);
+  font-size: 13px;
+  text-shadow: 0 1px 10px rgba(12, 28, 36, 0.5);
+}
+
+.warm-mode.is-typing .warm-hint {
+  opacity: 0;
+}
+
+.warm-input {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(88vw, 900px);
+  height: 84px;
+  border: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  outline: 0;
+  font: 20px/1.4 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+}
+
+.warm-mode.is-demo .warm-hint,
+.warm-mode.is-demo .warm-input {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .warm-kicker {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .warm-hint {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 120px));
+    font-size: 12px;
+  }
 }
 
 body.film-mode .hud,
