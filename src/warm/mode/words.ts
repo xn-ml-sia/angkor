@@ -17,8 +17,8 @@ export function createWordPainter(): WordPainter {
   const draw = () => {
     if (!ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssW = Math.max(280, Math.min(width * 0.9, 920));
-    const cssH = Math.max(72, Math.min(140, height * 0.18));
+    const cssW = Math.max(280, Math.min(width * 0.92, 980));
+    const cssH = Math.max(88, Math.min(168, height * 0.16));
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -26,7 +26,7 @@ export function createWordPainter(): WordPainter {
     const shown = text || hint;
     if (!shown) return;
     const narrow = width < 600;
-    let size = narrow ? 26 : 38;
+    let size = narrow ? 30 : 44;
     ctx.font = `italic ${size}px ${FACE}`;
     while (size > 16 && ctx.measureText(shown).width > cssW * 0.92) {
       size -= 1;

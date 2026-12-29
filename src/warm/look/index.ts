@@ -202,6 +202,7 @@ export function createWarmLook(
       const prevW = width;
       const prevH = height;
       const prevRatio = renderer.getPixelRatio();
+      words.setHidden(true);
       renderer.setPixelRatio(1);
       resizeInternal(snapWidth, snapHeight);
       renderFrame();
@@ -210,6 +211,7 @@ export function createWarmLook(
       copy.height = Math.max(1, Math.floor(snapHeight));
       const ctx = copy.getContext("2d");
       if (ctx) ctx.drawImage(renderer.domElement, 0, 0, copy.width, copy.height);
+      words.setHidden(false);
       renderer.setPixelRatio(prevRatio);
       resizeInternal(prevW, prevH);
       renderFrame();

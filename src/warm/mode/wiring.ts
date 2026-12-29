@@ -1,3 +1,4 @@
-// The three writing-mode factories live here so the integrator can switch
-// stand-ins for the real look, kit, and life modules in one place.
-export { createWarmLook, createWarmKit, createWarmLife } from "./standins";
+// Real look and kit are wired here. Life stays on the stand-in until that lane lands.
+export { createWarmLook } from "../look";
+export { createWarmKit } from "../kit";
+export { createWarmLife } from "./standins";

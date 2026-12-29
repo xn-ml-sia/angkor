@@ -26,6 +26,10 @@ interface PlacedPiece {
   islandIndex: number;
   slotIndex: number;
   born: number;
+  onWater: boolean;
+  shoreX: number;
+  shoreZ: number;
+  yaw: number;
 }
 
 interface RaisedIsland {
@@ -52,6 +56,24 @@ function cleanText(value: string): string {
 
 function isLetterPiece(ch: string): boolean {
   return /\S/.test(ch);
+}
+
+function sitsOnWater(piece: WarmPiece): boolean {
+  if (piece.family === "water") return true;
+  return /lotus|lily|pad|basin|pool/i.test(piece.name);
+}
+
+function islandTopY(raised: RaisedIsland, slotY: number): number {
+  return raised.island.object.position.y + slotY * raised.island.object.scale.y;
+}
+
+function islandPoint(raised: RaisedIsland, x: number, z: number): { x: number; z: number } {
+  const originX = raised.island.object.position.x;
+  const originZ = raised.island.object.position.z;
+  return {
+    x: originX + (x - originX) * raised.island.object.scale.x,
+    z: originZ + (z - originZ) * raised.island.object.scale.z,
+  };
 }
 
 export function createWarmSession(options: {
@@ -110,20 +132,59 @@ export function createWarmSession(options: {
     return { islandIndex: islands.length - 1, slotIndex, spot: island.island.slots[slotIndex] };
   };
 
+  const shoreSpot = (islandIndex: number, piece: WarmPiece, index: number) => {
+    const raised = islands[islandIndex];
+    const disc = raised.island.disc;
+    const taken = pieces.filter((entry) => entry.onWater && entry.islandIndex === islandIndex).length;
+    const angle = raised.island.object.rotation.y + taken * 2.399963 + index * 0.37;
+    const reach = disc.radius + piece.radius * 0.55 + 0.42;
+    const shoreX = disc.x + Math.cos(angle) * reach;
+    const shoreZ = disc.z + Math.sin(angle) * reach;
+    return {
+      x: shoreX,
+      y: look.waterHeight(shoreX, shoreZ),
+      z: shoreZ,
+      yaw: Math.atan2(disc.x - shoreX, disc.z - shoreZ),
+    };
+  };
+
   const placeLetter = (letter: string, index: number) => {
-    const slot = nextSlot();
     const seed = (letter.codePointAt(0) ?? 0) * 131 + index * 17;
     const piece = kit.createPiece(letter, index, seed);
     piece.grow(0);
-    life.addPiece(piece, slot.spot);
-    pieces.push({
-      letter,
-      piece,
-      islandIndex: slot.islandIndex,
-      slotIndex: slot.slotIndex,
-      born: time,
-    });
-    look.ripple(slot.spot.x, slot.spot.z, 0.7);
+    if (sitsOnWater(piece)) {
+      if (islands.length === 0) raiseIsland(0, time);
+      const islandIndex = islands.length - 1;
+      const spot = shoreSpot(islandIndex, piece, index);
+      life.addPiece(piece, spot);
+      pieces.push({
+        letter,
+        piece,
+        islandIndex,
+        slotIndex: -1,
+        born: time,
+        onWater: true,
+        shoreX: spot.x,
+        shoreZ: spot.z,
+        yaw: spot.yaw,
+      });
+      look.ripple(spot.x, spot.z, 0.7);
+    } else {
+      const slot = nextSlot();
+      life.addPiece(piece, slot.spot);
+      pieces.push({
+        letter,
+        piece,
+        islandIndex: slot.islandIndex,
+        slotIndex: slot.slotIndex,
+        born: time,
+        onWater: false,
+        shoreX: slot.spot.x,
+        shoreZ: slot.spot.z,
+        yaw: slot.spot.yaw,
+      });
+      look.ripple(slot.spot.x, slot.spot.z, 0.7);
+    }
     sound("letter");
     sound("splash");
   };
@@ -134,8 +195,9 @@ export function createWarmSession(options: {
     look.scene.remove(last.piece.object);
     last.piece.dispose();
     const island = islands[last.islandIndex];
-    if (island) island.used = Math.max(0, island.used - 1);
-    if (island && island.used === 0 && last.islandIndex > 0) {
+    if (island && !last.onWater) island.used = Math.max(0, island.used - 1);
+    const islandStillUsed = pieces.some((entry) => entry.islandIndex === last.islandIndex);
+    if (island && island.used === 0 && !islandStillUsed && last.islandIndex > 0) {
       look.scene.remove(island.island.object);
       island.island.dispose();
       islands.pop();
@@ -232,7 +294,26 @@ export function createWarmSession(options: {
     }
     const mood = life.mood();
     for (const placed of pieces) {
-      placed.piece.grow(Math.min(1, (time - placed.born) / GROW_SECONDS));
+      const raised = islands[placed.islandIndex];
+      if (!raised) continue;
+      const islandT = Math.min(1, (time - raised.born) / GROW_SECONDS);
+      const risen = islandT >= 0.82;
+      const growStart = Math.max(placed.born, raised.born + GROW_SECONDS * 0.82);
+      placed.piece.grow(risen ? Math.min(1, (time - growStart) / GROW_SECONDS) : 0);
+      if (placed.onWater) {
+        placed.piece.object.position.set(
+          placed.shoreX,
+          look.waterHeight(placed.shoreX, placed.shoreZ),
+          placed.shoreZ,
+        );
+      } else {
+        const slot = raised.island.slots[placed.slotIndex];
+        if (slot) {
+          const point = islandPoint(raised, slot.x, slot.z);
+          placed.piece.object.position.set(point.x, islandTopY(raised, slot.y), point.z);
+        }
+      }
+      placed.piece.object.rotation.y = placed.yaw;
       placed.piece.update(time, dt, mood);
     }
     camera.update(look.camera, discs(), dt, time, !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
