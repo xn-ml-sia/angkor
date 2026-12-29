@@ -38,6 +38,12 @@ export const CREDITS_HTML = `
           — original flat-shaded ochre, cream, laterite, and terracotta materials authored for the Step 6 museum diorama. OSM rings still seat every mass on the surveyed Angkor Wat coordinates.
         </li>
         <li>
+          <strong>Warm Island</strong>
+          — mood, weather, and event ideas adapted from
+          <a href="https://github.com/pradeepxkapoor/warm-island" target="_blank" rel="noreferrer">pradeepxkapoor/warm-island</a>
+          (MIT, Copyright (c) 2026 Pradeep Kapoor). See <code>THIRD_PARTY_NOTICES.md</code>.
+        </li>
+        <li>
           <strong>Procedural Web Audio soundscape</strong>
           — wind, cicadas, water lap, and a Bakan bell synthesized in the browser with the Web Audio API. No external audio files are streamed.
         </li>
