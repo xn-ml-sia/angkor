@@ -14,6 +14,7 @@ export interface LampPose {
   y: number;
   z: number;
   yaw: number;
+  kind: "rail" | "entrance";
 }
 
 export interface WaterSeat {
@@ -29,6 +30,9 @@ const SANCTUARY = landmarkScenePosition("centralSanctuary");
 const CAUSEWAY_EAST_X = 586.2;
 const CAUSEWAY_WEST_X = 810.5;
 const CAUSEWAY_RAIL_Z = 5.65;
+/** Naga rail top sits about 1.5 m above the 1.35 m deck. */
+const CAUSEWAY_RAIL_TOP_M = CAUSEWAY_DECK_HEIGHT_M + 1.5;
+
 function hash01(i: number, salt: number): number {
   const n = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
   return n - Math.floor(n);
@@ -58,21 +62,17 @@ export function pointLightBudget(quality: WatQuality): number {
   return 8;
 }
 
-function causewayDeckY(host: WatHost): number {
-  return host.groundY + CAUSEWAY_DECK_HEIGHT_M;
-}
-
 function causewayLampPoses(host: WatHost, spacing: number): LampPose[] {
   const poses: LampPose[] = [];
-  const deckY = causewayDeckY(host);
-  const railInset = CAUSEWAY_RAIL_Z - 0.42;
+  const railY = host.groundY + CAUSEWAY_RAIL_TOP_M;
   for (let x = CAUSEWAY_EAST_X + 4; x <= CAUSEWAY_WEST_X - 4; x += spacing) {
     for (const side of [-1, 1] as const) {
       poses.push({
         x,
-        y: deckY,
-        z: CAUSEWAY.z + side * railInset,
-        yaw: side > 0 ? Math.PI : 0,
+        y: railY,
+        z: CAUSEWAY.z + side * CAUSEWAY_RAIL_Z,
+        yaw: 0,
+        kind: "rail",
       });
     }
   }
@@ -109,6 +109,7 @@ function entranceLampPoses(host: WatHost): LampPose[] {
         y: floorY,
         z,
         yaw,
+        kind: "entrance",
       });
     }
   }
@@ -164,11 +165,11 @@ export function skySpawnPoint(
     x = 70 + hash01(index, 3) * 40;
     z = SANCTUARY.z + (hash01(index, 7) - 0.5) * 36;
   } else if (courtyard === 2 || courtyard === 3) {
-    x = WEST_GATE.x - 22 + hash01(index, 5) * 36;
-    z = WEST_GATE.z + (hash01(index, 8) - 0.5) * 18;
+    x = WEST_GATE.x - 28 + hash01(index, 5) * 22;
+    z = WEST_GATE.z + (hash01(index, 8) - 0.5) * 16;
   } else if (courtyard === 4) {
-    x = 600 + hash01(index, 6) * 40;
-    z = CAUSEWAY.z + (hash01(index, 10) - 0.5) * 8;
+    x = 88 + hash01(index, 6) * 36;
+    z = SANCTUARY.z + (hash01(index, 10) - 0.5) * 42;
   } else {
     x = 150 + hash01(index, 2) * 50;
     z = SANCTUARY.z + (hash01(index, 12) - 0.5) * 48;

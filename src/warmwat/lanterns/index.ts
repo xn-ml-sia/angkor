@@ -20,6 +20,8 @@ import {
   createLampHeadGeometry,
   createLampPostGeometry,
   createPaperLanternGeometry,
+  createRailLampHeadGeometry,
+  createRailLampPostGeometry,
 } from "./geometry";
 import {
   collectLampPoses,
@@ -48,7 +50,11 @@ const PAPER_EMISSIVE = 0xff8a30;
 const AMBER = 0xffd07a;
 const WOOD = 0x8a5340;
 const GLOW = 0xff9a3c;
-const LAMP_HEAD_Y = 3.16;
+const ENTRANCE_HEAD_Y = 3.16;
+const RAIL_HEAD_Y = 0.72;
+/** Gate finial is about 0.9 m; keep nearby sky lanterns from reading larger. */
+const FINIAL_APPARENT = 0.55 / 55;
+const LANTERN_HEIGHT_M = 1.7;
 
 function hash01(i: number, salt: number): number {
   const n = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -82,6 +88,10 @@ export function createLanterns(host: WatHost): WatModule {
   const lanternGeometry = createPaperLanternGeometry();
   const postGeometry = createLampPostGeometry();
   const headGeometry = createLampHeadGeometry();
+  const railPostGeometry = createRailLampPostGeometry();
+  const railHeadGeometry = createRailLampHeadGeometry();
+  const railPoses = lampPoses.filter((pose) => pose.kind === "rail");
+  const entrancePoses = lampPoses.filter((pose) => pose.kind === "entrance");
   const glowGeometry = createGlowSpriteGeometry();
   const glowTexture = createGlowSpriteTexture();
 
@@ -129,21 +139,46 @@ export function createLanterns(host: WatHost): WatModule {
   glows.renderOrder = 3;
   glows.instanceMatrix.setUsage(DynamicDrawUsage);
 
-  const posts = new InstancedMesh(postGeometry, postMaterial, lampCap);
+  const posts = new InstancedMesh(
+    postGeometry,
+    postMaterial,
+    Math.max(entrancePoses.length, 1),
+  );
   posts.name = "warmwat-lamp-posts";
   posts.castShadow = host.quality !== "lite";
   posts.receiveShadow = true;
 
-  const heads = new InstancedMesh(headGeometry, headMaterial, lampCap);
+  const heads = new InstancedMesh(
+    headGeometry,
+    headMaterial,
+    Math.max(entrancePoses.length, 1),
+  );
   heads.name = "warmwat-lamp-heads";
   heads.frustumCulled = false;
+
+  const railPosts = new InstancedMesh(
+    railPostGeometry,
+    postMaterial,
+    Math.max(railPoses.length, 1),
+  );
+  railPosts.name = "warmwat-rail-lamp-posts";
+  railPosts.castShadow = host.quality !== "lite";
+  railPosts.receiveShadow = true;
+
+  const railHeads = new InstancedMesh(
+    railHeadGeometry,
+    headMaterial,
+    Math.max(railPoses.length, 1),
+  );
+  railHeads.name = "warmwat-rail-lamp-heads";
+  railHeads.frustumCulled = false;
 
   const lampGlows = new InstancedMesh(glowGeometry, glowMaterial, lampCap);
   lampGlows.name = "warmwat-lamp-glows";
   lampGlows.frustumCulled = false;
   lampGlows.renderOrder = 3;
 
-  group.add(lanterns, glows, posts, heads, lampGlows);
+  group.add(lanterns, glows, posts, heads, railPosts, railHeads, lampGlows);
 
   const dummy = new Object3D();
   const tint = new Color();
@@ -181,8 +216,8 @@ export function createLanterns(host: WatHost): WatModule {
   const posePos = new Vector3();
   const poseScale = new Vector3(1, 1, 1);
   const up = new Vector3(0, 1, 0);
-  for (let i = 0; i < lampPoses.length; i += 1) {
-    const pose = lampPoses[i];
+  for (let i = 0; i < entrancePoses.length; i += 1) {
+    const pose = entrancePoses[i];
     if (!pose) continue;
     posePos.set(pose.x, pose.y, pose.z);
     poseQuat.setFromAxisAngle(up, pose.yaw);
@@ -190,11 +225,24 @@ export function createLanterns(host: WatHost): WatModule {
     posts.setMatrixAt(i, poseMatrix);
     heads.setMatrixAt(i, poseMatrix);
   }
-  posts.count = lampPoses.length;
-  heads.count = lampPoses.length;
+  for (let i = 0; i < railPoses.length; i += 1) {
+    const pose = railPoses[i];
+    if (!pose) continue;
+    posePos.set(pose.x, pose.y, pose.z);
+    poseQuat.identity();
+    poseMatrix.compose(posePos, poseQuat, poseScale);
+    railPosts.setMatrixAt(i, poseMatrix);
+    railHeads.setMatrixAt(i, poseMatrix);
+  }
+  posts.count = entrancePoses.length;
+  heads.count = entrancePoses.length;
+  railPosts.count = railPoses.length;
+  railHeads.count = railPoses.length;
   lampGlows.count = lampPoses.length;
   posts.instanceMatrix.needsUpdate = true;
   heads.instanceMatrix.needsUpdate = true;
+  railPosts.instanceMatrix.needsUpdate = true;
+  railHeads.instanceMatrix.needsUpdate = true;
 
   let eventActive = false;
   let eventAge = 0;
@@ -210,6 +258,8 @@ export function createLanterns(host: WatHost): WatModule {
   const setLampsVisible = (visible: boolean, intensity: number) => {
     posts.visible = visible;
     heads.visible = visible;
+    railPosts.visible = visible;
+    railHeads.visible = visible;
     lampGlows.visible = visible;
     headMaterial.emissiveIntensity = 0.45 + intensity * 1.7;
     glowMaterial.opacity = 0.55 + intensity * 0.35;
@@ -224,7 +274,11 @@ export function createLanterns(host: WatHost): WatModule {
         light.intensity = 0;
         continue;
       }
-      light.position.set(pose.x, pose.y + LAMP_HEAD_Y, pose.z);
+      light.position.set(
+        pose.x,
+        pose.y + (pose.kind === "rail" ? RAIL_HEAD_Y : ENTRANCE_HEAD_Y),
+        pose.z,
+      );
       light.intensity = 1.35 * intensity;
     }
   };
@@ -320,8 +374,7 @@ export function createLanterns(host: WatHost): WatModule {
         if (floater.kind === "sky") {
           x =
             floater.x +
-            Math.sin(t * 0.55 + floater.seed * 40) * 0.7 * Math.min(1, t) +
-            t * 0.22;
+            Math.sin(t * 0.55 + floater.seed * 40) * 0.7 * Math.min(1, t);
           y = floater.y + floater.vy * t;
           z =
             floater.z +
@@ -349,16 +402,24 @@ export function createLanterns(host: WatHost): WatModule {
             Math.cos(time * 0.7 + floater.seed) * 0.06,
           );
         }
-        dummy.scale.setScalar(Math.max(0.05, envelope * flicker));
+        const dist = dummy.position.distanceTo(host.camera.position);
+        let drawScale = Math.max(0.05, envelope * flicker);
+        if (floater.kind === "sky") {
+          const maxScale = (FINIAL_APPARENT * dist) / LANTERN_HEIGHT_M;
+          drawScale = Math.min(drawScale, Math.max(0.08, maxScale));
+        }
+        dummy.scale.setScalar(drawScale);
         dummy.updateMatrix();
         lanterns.setMatrixAt(i, dummy.matrix);
 
-        const dist = dummy.position.distanceTo(host.camera.position);
-        const glowSize =
+        let glowSize =
           floater.kind === "sky"
             ? envelope * (2.4 + dist * 0.01)
             : envelope * 1.35;
-        faceCamera(x, y + 0.7, z, Math.max(0.2, glowSize * flicker));
+        if (floater.kind === "sky") {
+          glowSize = Math.min(glowSize, FINIAL_APPARENT * dist);
+        }
+        faceCamera(x, y + 0.7 * drawScale, z, Math.max(0.12, glowSize * flicker));
         glows.setMatrixAt(i, dummy.matrix);
         tint.setRGB(1, 0.9 + floater.seed * 0.08, 0.78);
         lanterns.setColorAt(i, tint);
@@ -387,9 +448,11 @@ export function createLanterns(host: WatHost): WatModule {
           );
           faceCamera(
             pose.x,
-            pose.y + LAMP_HEAD_Y,
+            pose.y + (pose.kind === "rail" ? RAIL_HEAD_Y : ENTRANCE_HEAD_Y),
             pose.z,
-            (0.85 + dist * 0.0035) * flicker * (0.75 + lampIntensity * 0.35),
+            (pose.kind === "rail" ? 0.42 : 0.85 + dist * 0.0035) *
+              flicker *
+              (0.75 + lampIntensity * 0.35),
           );
           lampGlows.setMatrixAt(i, dummy.matrix);
         }
@@ -402,6 +465,8 @@ export function createLanterns(host: WatHost): WatModule {
       lanternGeometry.dispose();
       postGeometry.dispose();
       headGeometry.dispose();
+      railPostGeometry.dispose();
+      railHeadGeometry.dispose();
       glowGeometry.dispose();
       glowTexture.dispose();
       lanternMaterial.dispose();
@@ -412,6 +477,8 @@ export function createLanterns(host: WatHost): WatModule {
       glows.dispose();
       posts.dispose();
       heads.dispose();
+      railPosts.dispose();
+      railHeads.dispose();
       lampGlows.dispose();
     },
   };
