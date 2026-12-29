@@ -89,7 +89,7 @@ export function paintPalette(mood: WatMood, out: SkyPalette): SkyPalette {
   out.cover = moodCover(mood);
   out.cloudAmount = clamp01(mood.storm * 0.82 + mood.rain * 0.45 + mood.night * 0.55 + mood.dawn * 0.2);
   out.starAmount = clamp01(mood.night * (1 - mood.storm * 0.75) * (1 - mood.rain * 0.35));
-  out.rainbowAmount = clamp01(mood.rainbow * (1 - mood.night) * (1 - mood.storm * 0.85));
+  out.rainbowAmount = clamp01(mood.rainbow * (1 - mood.night));
   out.flash = clamp01(mood.flash);
   return out;
 }

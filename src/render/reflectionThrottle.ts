@@ -43,6 +43,8 @@ export function installReflectionThrottle(reflectors: Reflector[]): void {
         return;
       }
       mesh.userData.reflectionForce = false;
+      const reflectionCamera = mesh.getReflectionCamera(camera);
+      reflectionCamera.layers.disable(1);
       original(renderer, scene, camera, geometry, material, group);
     };
   }

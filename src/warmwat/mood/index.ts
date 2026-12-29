@@ -182,7 +182,7 @@ function applyEvent(target: WatMood, event: WatEvent): void {
     case "rainbow":
       target.rainbow = 1;
       target.storm = 0;
-      target.rain = Math.min(target.rain, 0.2);
+      target.rain = 0;
       target.gold = Math.max(target.gold, 0.55);
       target.night = 0;
       target.flash = 0;
