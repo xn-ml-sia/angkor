@@ -52,7 +52,7 @@ export function createWarmLook(
   const scene = new Scene();
   scene.fog = new FogExp2(0xc8d4cc, 0.0035);
 
-  const camera = new PerspectiveCamera(32, 1, 0.12, 420);
+  const camera = new PerspectiveCamera(32, 1, 0.12, 12000);
   camera.position.set(20, 7.6, 26);
   camera.lookAt(0, 6.4, 0);
 
@@ -136,6 +136,7 @@ export function createWarmLook(
   const renderFrame = () => {
     sky.follow(camera.position);
     sky.setTime(time);
+    water.follow(camera.position);
     water.setTime(time);
     words.setTime(time);
     rain.setTime(time, camera.position);

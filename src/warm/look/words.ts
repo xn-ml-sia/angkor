@@ -49,24 +49,48 @@ export function createWarmWords(stroke: Texture): WarmWords {
       uniform sampler2D tText, tStroke;
       uniform float uTime, uNight, uStorm, uVisible;
       varying vec2 vUv;
-      void main() {
-        if (uVisible < 0.5) discard;
-        float band = 0.30;
-        if (vUv.y > band) discard;
-        vec2 uv = vec2(vUv.x, vUv.y / band);
-        float rock = 1.0 + uStorm * 1.4;
-        uv.x += sin(uTime * 0.9 + uv.y * 18.0) * 0.004;
-        uv.y += sin(uTime * 1.1 + uv.x * 14.0) * 0.01 * rock;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+      float sampleInk(vec2 uv) {
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
         vec4 tex = texture2D(tText, uv);
         float ink = max(tex.a, max(tex.r, max(tex.g, tex.b)) * max(tex.a, 0.001));
         if (tex.a > 0.01) ink = max(ink, tex.a);
         else ink = max(tex.r, max(tex.g, tex.b));
-        if (ink < 0.03) discard;
+        return ink;
+      }
+      void main() {
+        if (uVisible < 0.5) discard;
+        vec2 rectMin = vec2(0.18, 0.016);
+        vec2 rectMax = vec2(0.82, 0.064);
+        vec2 pad = vec2(0.02, 0.018);
+        if (vUv.x < rectMin.x - pad.x || vUv.x > rectMax.x + pad.x || vUv.y < rectMin.y - pad.y || vUv.y > rectMax.y + pad.y) discard;
+        vec2 uv = (vUv - rectMin) / (rectMax - rectMin);
+        float rock = 1.0 + uStorm * 1.4;
+        uv.x += sin(uTime * 0.9 + uv.y * 18.0) * 0.002;
+        uv.y += sin(uTime * 1.1 + uv.x * 14.0) * 0.006 * rock;
+
+        float ink = sampleInk(uv);
+        float shadow = 0.0;
+        shadow += sampleInk(uv + vec2(0.0, 0.045));
+        shadow += sampleInk(uv + vec2(0.028, 0.03));
+        shadow += sampleInk(uv + vec2(-0.028, 0.03));
+        shadow += sampleInk(uv + vec2(0.04, 0.0));
+        shadow += sampleInk(uv + vec2(-0.04, 0.0));
+        shadow += sampleInk(uv + vec2(0.0, -0.028));
+        shadow += sampleInk(uv + vec2(0.03, -0.02));
+        shadow += sampleInk(uv + vec2(-0.03, -0.02));
+        shadow += sampleInk(uv + vec2(0.055, 0.018));
+        shadow += sampleInk(uv + vec2(-0.055, 0.018));
+        shadow += sampleInk(uv + vec2(0.018, 0.06));
+        shadow += sampleInk(uv + vec2(-0.018, 0.06));
+        shadow = clamp(shadow * 0.16, 0.0, 1.0);
+        if (ink < 0.03 && shadow < 0.03) discard;
         vec3 stroke = texture2D(tStroke, uv * vec2(3.0, 8.0)).rgb;
-        vec3 cream = mix(vec3(1.0, 0.965, 0.9), vec3(1.0, 0.9, 0.76), uNight);
-        vec3 color = cream * (0.93 + 0.07 * stroke.g);
-        gl_FragColor = vec4(color, clamp(ink, 0.0, 1.0));
+        vec3 cream = mix(vec3(1.0, 0.97, 0.9), vec3(1.0, 0.91, 0.78), uNight);
+        vec3 color = cream * (0.94 + 0.06 * stroke.g);
+        vec3 shade = mix(vec3(0.05, 0.04, 0.035), vec3(0.015, 0.02, 0.045), uNight);
+        float alpha = max(ink, shadow * 0.78);
+        vec3 outColor = mix(shade, color, smoothstep(0.08, 0.72, ink));
+        gl_FragColor = vec4(outColor, clamp(alpha, 0.0, 1.0));
       }
     `,
   });

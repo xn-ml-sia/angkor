@@ -4,6 +4,7 @@ import {
   HalfFloatType,
   LinearFilter,
   Matrix4,
+  Group,
   Mesh,
   type Object3D,
   OrthographicCamera,
@@ -30,13 +31,14 @@ import {
 } from "./waves";
 
 export interface WarmWater {
-  mesh: Mesh;
+  mesh: Group;
   material: ShaderMaterial;
   setLand: (discs: LandDisc[]) => void;
   ripple: (x: number, z: number, strength: number, time: number) => void;
   waterHeight: (x: number, z: number, time: number) => number;
   setMood: (dials: MoodDials, paint: MoodPaint) => void;
   setTime: (time: number) => void;
+  follow: (cameraPosition: Vector3) => void;
   resize: (width: number, height: number, scale: number) => void;
   captureLand: (renderer: WebGLRenderer, scene: Scene, hide: Object3D[]) => void;
   setLandMapSize: (size: number) => void;
@@ -51,6 +53,8 @@ export interface WarmWater {
 
 const MAP_ORIGIN = new Vector3(0, 0, 0);
 const MAP_SIZE = 96;
+const WATER_SIZE = 360;
+const HORIZON_SIZE = 2800;
 
 export function createWarmWater(
   noise: Texture,
@@ -187,6 +191,10 @@ export function createWarmWater(
         float open = mix(0.18, 1.0, smoothstep(0.05, 1.4, shore));
         vec3 s = swell(p, open, uAmp * (1.0 + uStorm * 0.85), uTime);
         s += surge(p, uTime, uRipples) * mix(0.45, 1.0, smoothstep(0.0, 0.6, shore));
+        float camDist = length(p - uCam.xz);
+        float farCalm = 1.0 - smoothstep(48.0, 150.0, camDist);
+        s.x *= mix(0.05, 1.0, farCalm);
+        s.yz *= mix(0.15, 1.0, farCalm);
         vec3 world = vec3(p.x, s.x, p.y);
         vWorld = world;
         vGrad = s;
@@ -237,51 +245,115 @@ export function createWarmWater(
         vec3 n = normalize(vec3(-n2.x, 1.0, -n2.y));
         float nv = clamp(dot(n, V), 0.02, 0.999);
 
-        float shallow = 1.0 - smoothstep(-0.1, 2.8, shore);
-        vec3 body = mix(uDeep, uMid, 0.35 + 0.4 * (1.0 - exp(-max(depth, 0.2) * 0.8)));
-        body = mix(body, uShallow, shallow * 0.78);
+        float shallow = 1.0 - smoothstep(-0.05, 2.2, shore);
+        vec3 body = mix(uDeep, uMid, 0.28 + 0.42 * (1.0 - exp(-max(depth, 0.15) * 0.9)));
+        body = mix(body, uShallow, shallow * 0.92);
         float caustic = texture2D(tNoise, p * 0.18 + vec2(uTime * 0.03, -uTime * 0.02)).b;
-        body += uShallow * caustic * shallow * 0.18 * (1.0 - uNight);
+        body += uShallow * caustic * shallow * 0.22 * (1.0 - uNight);
 
-        float fresnel = 0.03 + 0.7 * pow(1.0 - nv, 3.2);
+        float fresnel = 0.02 + 0.55 * pow(1.0 - nv, 3.6);
         vec2 ru = vRefl.xy / max(vRefl.w, 1e-4) * 0.5 + 0.5;
         ru += n2 * 0.03;
         ru = clamp(ru, vec2(0.002), vec2(0.998));
         vec3 refl = texture2D(tRefl, ru).rgb;
-        vec3 sky = mix(uSkyH, uSkyM, 0.55);
-        refl = mix(sky, refl, 0.72);
-        vec3 color = mix(body, refl, clamp(fresnel * mix(0.35, 0.75, 1.0 - shallow), 0.06, 0.7));
+        vec3 sky = mix(uSkyH, uSkyM, 0.35);
+        refl = mix(sky, refl, 0.78);
+        vec3 color = mix(body, refl, clamp(fresnel * mix(0.22, 0.55, 1.0 - shallow), 0.04, 0.48));
 
         vec3 H = normalize(V + normalize(uSunD));
         float spec = pow(max(dot(n, H), 0.0), mix(96.0, 64.0, uStorm));
         color += uSunC * spec * (0.42 - 0.22 * uStorm) * (1.0 - uNight * 0.4);
 
         vec4 foamTex = texture2D(tFoam, p * 0.22 + n2 * 0.04 + vec2(uTime * 0.01, 0.0));
-        float edge = 1.0 - smoothstep(-0.02, 0.85, shore);
-        float wash = exp(-max(shore, 0.0) * 4.6) * smoothstep(1.6, 0.15, shore);
-        float crest = smoothstep(1.05, 1.55, vGrad.x / max(uAmp * 2.2, 0.02)) * (0.06 + uStorm * 0.18);
-        float cover = max(max(edge, wash), crest);
+        float edge = 1.0 - smoothstep(-0.02, 0.11, shore);
+        float wash = exp(-max(shore, 0.0) * 22.0) * smoothstep(0.22, 0.01, shore);
+        float crest = smoothstep(1.05, 1.55, vGrad.x / max(uAmp * 2.2, 0.02)) * (0.04 + uStorm * 0.16);
+        float cover = max(max(edge, wash * 0.7), crest);
         float lace = foamTex.r * 0.65 + foamTex.g * 0.35;
-        float foamMask = smoothstep(0.42, 0.78, lace) * cover * (1.0 - uStorm * 0.35);
-        color = mix(color, mix(color, uFoam, 0.82), foamMask);
+        float foamMask = smoothstep(0.34, 0.68, lace) * cover * (1.0 - uStorm * 0.2);
+        color = mix(color, uFoam, foamMask * 0.92);
 
         color += vec3(0.45, 0.55, 0.7) * uFlash * (0.12 + 0.5 * fresnel);
-        float dist = length(uCam - vWorld);
-        color = mix(color, uFogC, 1.0 - exp(-dist * 0.0045));
-        float alpha = max(smoothstep(-0.02, 0.12, shore), foamMask);
-        gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.98));
+        float elev = normalize(uCam - vec3(p.x, 0.0, p.y)).y;
+        float rim = max(abs(vWorld.x - uCam.x), abs(vWorld.z - uCam.z));
+        float edgeBlend = smoothstep(${(WATER_SIZE * 0.5 - 78).toFixed(1)}, ${(WATER_SIZE * 0.5 - 20).toFixed(1)}, rim);
+        float graze = pow(1.0 - clamp(elev, 0.0, 1.0), 3.2);
+        vec3 farBody = mix(uDeep, uMid, 0.58);
+        vec3 farWater = mix(farBody, mix(uSkyH, uSkyM, 0.35), graze * 0.28);
+        color = mix(color, farWater, edgeBlend);
+        float melt = 1.0 - smoothstep(0.0, 0.034, max(elev, 0.0));
+        melt = melt * melt * (3.0 - 2.0 * melt);
+        color = mix(color, uSkyH, melt);
+        float rimFade = 1.0 - smoothstep(${(WATER_SIZE * 0.5 - 16).toFixed(1)}, ${(WATER_SIZE * 0.5 - 0.6).toFixed(1)}, rim);
+        float alpha = max(smoothstep(-0.02, 0.1, shore), foamMask) * rimFade;
+        gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
       }
     `,
   });
 
-  const geometry = new PlaneGeometry(MAP_SIZE * 1.8, MAP_SIZE * 1.8, segments, segments);
+  const geometry = new PlaneGeometry(WATER_SIZE, WATER_SIZE, segments, segments);
   geometry.rotateX(-Math.PI / 2);
-  const mesh = new Mesh(geometry, material);
+  const surface = new Mesh(geometry, material);
+  surface.name = "warm-water-surface";
+  surface.frustumCulled = false;
+  surface.renderOrder = 8;
+  surface.userData.warmLook = true;
+  surface.raycast = () => {};
+
+  const horizonMaterial = new ShaderMaterial({
+    uniforms,
+    transparent: false,
+    side: DoubleSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      uniform vec3 uCam;
+      varying vec3 vWorld;
+      void main() {
+        vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec2 rel = world.xz - uCam.xz;
+        float dist = length(rel);
+        float edge = ${ (HORIZON_SIZE * 0.5).toFixed(1) };
+        float push = smoothstep(edge * 0.42, edge * 0.98, dist);
+        float reach = max(dist, max(uCam.y, 1.0) / 0.0016);
+        world.xz = uCam.xz + normalize(rel + vec2(1e-4)) * mix(dist, reach, push);
+        world.y = 0.0;
+        vWorld = world;
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uCam, uDeep, uMid, uSkyH, uSkyM, uFogC;
+      uniform float uStorm, uNight;
+      varying vec3 vWorld;
+      void main() {
+        vec2 p = vWorld.xz;
+        float elev = normalize(uCam - vec3(p.x, 0.0, p.y)).y;
+        float graze = pow(1.0 - clamp(elev, 0.0, 1.0), 3.2);
+        vec3 farBody = mix(uDeep, uMid, 0.58);
+        vec3 color = mix(farBody, mix(uSkyH, uSkyM, 0.35), graze * 0.28);
+        float melt = 1.0 - smoothstep(0.0, 0.034, max(elev, 0.0));
+        melt = melt * melt * (3.0 - 2.0 * melt);
+        color = mix(color, uSkyH, melt);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+  const horizonGeometry = new PlaneGeometry(HORIZON_SIZE, HORIZON_SIZE, 64, 64);
+  horizonGeometry.rotateX(-Math.PI / 2);
+  const horizon = new Mesh(horizonGeometry, horizonMaterial);
+  horizon.name = "warm-water-horizon";
+  horizon.frustumCulled = false;
+  horizon.renderOrder = 7;
+  horizon.userData.warmLook = true;
+  horizon.raycast = () => {};
+
+  const mesh = new Group();
   mesh.name = "warm-water";
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 8;
+  mesh.add(horizon, surface);
   mesh.userData.warmLook = true;
-  mesh.raycast = () => {};
 
   const reflectCamera = new PerspectiveCamera();
   const clipPlane = new Plane(new Vector3(0, 1, 0), 0.02);
@@ -356,6 +428,11 @@ export function createWarmWater(
     setTime: (time) => {
       uniforms.uTime.value = time;
     },
+    follow: (cameraPosition) => {
+      mesh.position.x = cameraPosition.x;
+      mesh.position.z = cameraPosition.z;
+      uniforms.uCam.value.copy(cameraPosition);
+    },
     resize: (width, height, scale) => {
       const w = Math.max(2, Math.floor(width * scale));
       const h = Math.max(2, Math.floor(height * scale));
@@ -417,7 +494,9 @@ export function createWarmWater(
     },
     dispose: () => {
       geometry.dispose();
+      horizonGeometry.dispose();
       material.dispose();
+      horizonMaterial.dispose();
       heightMaterial.dispose();
       landTarget.dispose();
       reflectionTarget.dispose();

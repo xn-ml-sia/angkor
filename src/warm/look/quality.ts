@@ -17,7 +17,7 @@ export interface LookQuality {
 export const LOOK_QUALITY: Record<WarmQuality, LookQuality> = {
   high: {
     pixelRatio: 2,
-    waterSegments: 220,
+    waterSegments: 280,
     reflectionScale: 0.7,
     reflectionEvery: 1,
     landMapSize: 512,
@@ -30,7 +30,7 @@ export const LOOK_QUALITY: Record<WarmQuality, LookQuality> = {
   },
   balanced: {
     pixelRatio: 1.5,
-    waterSegments: 120,
+    waterSegments: 180,
     reflectionScale: 0.48,
     reflectionEvery: 2,
     landMapSize: 256,
@@ -43,7 +43,7 @@ export const LOOK_QUALITY: Record<WarmQuality, LookQuality> = {
   },
   lite: {
     pixelRatio: 1,
-    waterSegments: 72,
+    waterSegments: 110,
     reflectionScale: 0.3,
     reflectionEvery: 3,
     landMapSize: 128,

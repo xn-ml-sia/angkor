@@ -163,8 +163,8 @@ export function createWarmSky(noise: Texture, stroke: Texture, lite: boolean): W
           k = mix(k, uFogC, smoothstep(0.24, 0.0, el) * 0.55);
           c = mix(c, k, a * min(1.0, uStorm * 1.15));
           c = mix(c, display(vec3(0.18, 0.22, 0.28)), uStorm * 0.28);
-          float gap = exp(-pow((el - 0.045) * 17.0, 2.0));
-          c = mix(c, display(vec3(0.66, 0.7, 0.58)), gap * 0.45 * uStorm);
+          float gap = exp(-pow((el - 0.1) * 16.0, 2.0)) * smoothstep(0.035, 0.07, el);
+          c = mix(c, display(vec3(0.66, 0.7, 0.58)), gap * 0.18 * uStorm);
           c += display(vec3(0.75, 0.84, 1.0)) * uFlash * (0.08 + 0.55 * pow(max(dot(d, vec3(-0.2, 0.7, -0.6)), 0.0), 8.0));
         }
 
@@ -181,13 +181,16 @@ export function createWarmSky(noise: Texture, stroke: Texture, lite: boolean): W
           }
         }
 
-        c = mix(c, uFogC, smoothstep(0.05, -0.04, el) * 0.5);
+        // Water melts to this same horizon colour, so the join stays continuous.
+        float join = 1.0 - smoothstep(0.0, 0.028, max(el, 0.0));
+        join = join * join * (3.0 - 2.0 * join);
+        c = mix(c, uSkyH, join);
         gl_FragColor = vec4(c, 1.0);
       }
     `,
   });
 
-  const mesh = new Mesh(new SphereGeometry(220, lite ? 24 : 40, lite ? 16 : 24), material);
+  const mesh = new Mesh(new SphereGeometry(6000, lite ? 24 : 40, lite ? 16 : 24), material);
   mesh.name = "warm-sky";
   mesh.frustumCulled = false;
   mesh.renderOrder = -20;
