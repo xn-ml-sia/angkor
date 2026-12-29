@@ -8,6 +8,7 @@ import {
   Vector4,
 } from "three";
 import type { WatHost, WatModule } from "../host";
+import { cameraNearAngkor } from "../near";
 import { bakeWaterMask } from "./mask";
 import { WATER_OVERLAY_FRAG, WATER_OVERLAY_VERT } from "./shaders";
 
@@ -129,9 +130,14 @@ export function createWater(host: WatHost): WaterModule {
 
   const writeRipples = () => {
     if (!material) return;
-    const live = ripples.filter((ripple) => clock - ripple.start < 2.4);
-    ripples.length = 0;
-    ripples.push(...live);
+    let write = 0;
+    for (let i = 0; i < ripples.length; i += 1) {
+      const ripple = ripples[i];
+      if (!ripple || clock - ripple.start >= 2.4) continue;
+      ripples[write] = ripple;
+      write += 1;
+    }
+    ripples.length = write;
     for (let i = 0; i < MAX_RIPPLES; i += 1) {
       const ripple = ripples[i];
       if (ripple) {
@@ -163,6 +169,11 @@ export function createWater(host: WatHost): WaterModule {
     update: (time, dt) => {
       clock = time;
       void dt;
+      if (!cameraNearAngkor(host)) {
+        group.visible = false;
+        return;
+      }
+      group.visible = true;
       if (!material || meshes.length === 0) return;
       for (const mesh of meshes) mesh.position.y = host.waterY + 0.04;
       material.uniforms.uTime.value = time;

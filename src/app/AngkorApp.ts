@@ -1,10 +1,12 @@
 import {
   Color,
   Fog,
+  Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -124,9 +126,14 @@ export class AngkorApp {
   private weatherSyncFromHost = false;
   private warmwatReady = false;
   private typingBound = false;
+  private rebuildActive = false;
   private revealProgress = 1;
   private lastNagaRipple = 0;
   private nagaWasVisible = false;
+  private warmwatPeople: Object3D | null = null;
+  private warmwatNaga: Object3D | null = null;
+  private readonly soundWaterCenters: Vector3[] = [];
+  private readonly soundSanctuary = new Vector3();
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
@@ -255,11 +262,16 @@ export class AngkorApp {
     this.warmwat.host.on((event) => this.onWarmWatEvent(event));
     this.warmwatHud = mountWarmWatHud(hudRoot, {
       onWrite: () => this.openWarmWatTyping(),
+      onRebuild: () => this.startWarmWatRebuild(),
       onNaga: () => this.warmwat.host.emit("naga"),
       onPostcard: () => {
         void this.downloadWarmWatPostcard();
       },
     });
+    this.soundWaterCenters.push(
+      ...this.reconstruction.water.pondCenters,
+      this.reconstruction.water.moatCenter,
+    );
     this.warmwat.setSoundEnabled(this.sound.enabled);
     if (this.filmMode) {
       this.weather.setEnabled(false);
@@ -421,6 +433,7 @@ export class AngkorApp {
     const showPark = this.reconstruction.getMode() !== "tiles";
     this.wind.update(dt);
     this.weather.setQuality(this.renderRuntime.getSettings().tier);
+    this.weather.setLanternsEnabled(!this.warmwat.isActive());
     this.weather.update(Math.min(0.35, frameDt), time / 1000, TIME_OF_DAY[this.timeOfDay]);
     this.warmwat.setQuality(this.renderRuntime.getSettings().tier);
     this.warmwat.update(time / 1000, Math.min(0.35, frameDt));
@@ -434,14 +447,12 @@ export class AngkorApp {
     this.galleryAir.setOrigin(this.reconstruction.gallery.origin);
     this.galleryAir.update(dt, this.wind, time / 1000);
     this.galleryAir.group.visible = this.reconstruction.gallery.group.visible;
+    this.soundSanctuary.copy(this.sanctuary).setY(this.reconstruction.groundY + 28);
     this.sound.update(
       this.camera.position,
       this.wind,
-      [
-        ...this.reconstruction.water.pondCenters,
-        this.reconstruction.water.moatCenter,
-      ],
-      this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
+      this.soundWaterCenters,
+      this.soundSanctuary,
     );
     this.tileset.update(this.camera, this.renderer);
     this.reassertExplorationAtmosphere();
@@ -792,6 +803,7 @@ export class AngkorApp {
 
   private onWarmWatEvent(event: WatEvent): void {
     if (this.filmMode || !this.warmwat.isActive()) return;
+    if (this.rebuildActive) this.finishWarmWatReveal();
     if (event === "dawn") this.setTimeOfDay("dawn");
     if (event === "evening") {
       this.setTimeOfDay("dusk");
@@ -817,9 +829,13 @@ export class AngkorApp {
     if (!active) this.closeWarmWatTyping(true);
     this.warmwat.setActive(active);
     this.warmwat.setSoundEnabled(this.sound.enabled);
+    this.weather.setLanternsEnabled(!active);
     this.warmwatHud.setVisible(active);
+    this.warmwatPeople = active ? this.scene.getObjectByName("warmwat-people") ?? null : null;
+    this.warmwatNaga = active ? this.scene.getObjectByName("warmwat-naga") ?? null : null;
     if (!active) {
       this.typingBound = false;
+      this.rebuildActive = false;
       this.warmwatHud.setPostcardVisible(false);
       this.revealProgress = 1;
       this.setPresetBarVisible(true);
@@ -834,6 +850,7 @@ export class AngkorApp {
     if (!typing || this.typingBound) return;
     this.typingBound = true;
     typing.onText((text) => this.onWarmWatTyped(text));
+    typing.onClose(() => this.closeWarmWatTyping(true));
   }
 
   private openWarmWatTyping(): void {
@@ -844,18 +861,28 @@ export class AngkorApp {
       this.closeWarmWatTyping(true);
       return;
     }
+    this.showWarmWatTyping();
+  }
+
+  private startWarmWatRebuild(): void {
+    const typing = this.warmwat.typing();
+    if (!typing || this.filmMode || this.layerMode === "tiles") return;
+    this.bindWarmWatTyping();
+    this.showWarmWatTyping();
+    this.rebuildActive = true;
+    this.revealProgress = 0;
+    this.warmwat.reveal()?.setProgress(0);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private showWarmWatTyping(): void {
+    const typing = this.warmwat.typing();
+    if (!typing) return;
     typing.open();
     this.setPresetBarVisible(false);
     this.setWalkHintVisible(false);
     this.hudRootEl.classList.add("is-warmwat-typing");
     this.walkFly.enabled = false;
-    if (typing.text().trim().length === 0) {
-      this.revealProgress = 0;
-      this.warmwat.reveal()?.setProgress(0);
-      this.renderer.shadowMap.needsUpdate = true;
-    } else {
-      this.onWarmWatTyped(typing.text());
-    }
   }
 
   private closeWarmWatTyping(restoreReveal: boolean): void {
@@ -865,6 +892,7 @@ export class AngkorApp {
     this.setWalkHintVisible(true);
     this.hudRootEl.classList.remove("is-warmwat-typing");
     this.walkFly.enabled = true;
+    this.rebuildActive = false;
     if (restoreReveal) {
       this.warmwat.reveal()?.restore();
       this.revealProgress = 1;
@@ -873,10 +901,17 @@ export class AngkorApp {
   }
 
   private onWarmWatTyped(text: string): void {
-    if (!this.warmwat.typing()?.isOpen()) return;
+    if (!this.warmwat.typing()?.isOpen() || !this.rebuildActive) return;
     const progress = Math.min(1, text.length / 40);
     this.revealProgress = progress;
     this.warmwat.reveal()?.setProgress(progress);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private finishWarmWatReveal(): void {
+    this.rebuildActive = false;
+    this.revealProgress = 1;
+    this.warmwat.reveal()?.restore();
     this.renderer.shadowMap.needsUpdate = true;
   }
 
@@ -913,14 +948,14 @@ export class AngkorApp {
   }
 
   private syncWarmWatRevealAndPeople(): void {
-    const people = this.scene.getObjectByName("warmwat-people");
+    const people = this.warmwatPeople;
     if (!people) return;
     const typingOpen = Boolean(this.warmwat.typing()?.isOpen());
-    people.visible = !(typingOpen && this.revealProgress < 0.999);
+    if (typingOpen && this.revealProgress < 0.999) people.visible = false;
   }
 
   private rippleNagaIfVisible(time: number): void {
-    const naga = this.scene.getObjectByName("warmwat-naga");
+    const naga = this.warmwatNaga;
     const water = this.warmwat.water();
     if (!naga || !water) return;
     if (naga.visible && (!this.nagaWasVisible || time - this.lastNagaRipple > 0.45)) {

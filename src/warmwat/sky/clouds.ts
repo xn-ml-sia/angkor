@@ -54,7 +54,7 @@ export function createPaintedClouds(quality: WatQuality, groundY: number): Paint
     const radius = 980 + hash(i + 19) * 720;
     const cx = Math.cos(angle) * radius;
     const cz = Math.sin(angle) * radius;
-    const cy = groundY + 310 + hash(i + 29) * 90;
+    const cy = groundY + 1520 + hash(i + 29) * 180;
 
     for (let k = 0; k < blobs; k += 1) {
       const mesh = new Mesh(geometry, material);

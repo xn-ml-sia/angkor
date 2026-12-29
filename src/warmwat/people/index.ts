@@ -16,6 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WatHost, WatModule, WatQuality } from "../host";
+import { cameraNearAngkor } from "../near";
 
 /**
  * Visitor figures on the western approach.
@@ -455,6 +456,11 @@ export function createPeople(host: WatHost): WatModule {
 
   return {
     update: (time, dt) => {
+      if (!cameraNearAngkor(host)) {
+        group.visible = false;
+        return;
+      }
+      group.visible = true;
       const hurry = stormHold || storming(host);
       const gap = hurry ? STORM_GAP_M : MIN_GAP_M;
 

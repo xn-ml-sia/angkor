@@ -1,6 +1,7 @@
 import { Group } from "three";
 import { landmarkScenePosition } from "../../geo/coordinates";
 import type { WatHost, WatModule, WatQuality } from "../host";
+import { cameraNearAngkor } from "../near";
 import { createBoatHull, type BoatHull } from "./hull";
 
 interface Boat {
@@ -13,6 +14,7 @@ interface Boat {
 }
 
 const TINTS = [0x8a4e2a, 0x9a5a30, 0x7a4324, 0xa36438, 0x6e3c22];
+const STEER_TURNS = [0.35, -0.35, 0.7, -0.7, 1.15, -1.15, Math.PI];
 
 function boatCount(quality: WatQuality): number {
   if (quality === "lite") return 3;
@@ -124,8 +126,7 @@ export function createBoats(host: WatHost): WatModule {
       return;
     }
 
-    const turns = [0.35, -0.35, 0.7, -0.7, 1.15, -1.15, Math.PI];
-    for (const turn of turns) {
+    for (const turn of STEER_TURNS) {
       const yaw = boat.yaw + turn;
       if (tryYaw(yaw)) {
         boat.yaw = yaw;
@@ -139,6 +140,11 @@ export function createBoats(host: WatHost): WatModule {
 
   return {
     update: (time: number, dt: number): void => {
+      if (!cameraNearAngkor(host)) {
+        root.visible = false;
+        return;
+      }
+      root.visible = true;
       const storm = host.mood.storm;
       const bobAmp = 0.07 + storm * 0.16;
       const rockAmp = 0.035 + storm * 0.14;

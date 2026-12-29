@@ -37,17 +37,9 @@ export function createSky(host: WatHost): WatModule {
       wash.apply(palette, time, bowDir);
       stars.follow(host.camera.position);
       stars.update(time, dt, host.mood.night, host.mood.storm);
-      const idle =
-        host.mood.dawn +
-          host.mood.gold +
-          host.mood.storm +
-          host.mood.rain +
-          host.mood.night +
-          host.mood.rainbow +
-          host.mood.lamps +
-          host.mood.flash <
-        0.02;
-      clouds.apply(palette, idle ? 0 : palette.cloudAmount, time);
+      const moodClouds =
+        host.mood.storm + host.mood.rain + host.mood.dawn + host.mood.night;
+      clouds.apply(palette, moodClouds < 0.02 ? 0 : palette.cloudAmount, time);
       rainbow.apply(palette.rainbowAmount, host.groundY, host.camera.position);
     },
     dispose: () => {

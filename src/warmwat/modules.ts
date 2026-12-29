@@ -1,6 +1,7 @@
 import type { WatHost, WatModule } from "./host";
 import { createBoats } from "./boats";
 import { createExtras } from "./extras";
+import { createLanterns } from "./lanterns";
 import { createMood } from "./mood";
 import { createNaga } from "./naga";
 import { createPeople } from "./people";
@@ -16,6 +17,7 @@ export const WARMWAT_MODULES: Array<(host: WatHost) => WatModule> = [
   createWater,
   createBoats,
   createPeople,
+  createLanterns,
   createNaga,
   createTyping,
   createReveal,

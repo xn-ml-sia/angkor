@@ -47,6 +47,7 @@ export interface WeatherSystem {
   setQuality: (tier: QualityTier) => void;
   setHeights: (groundY: number, waterY: number) => void;
   setEnabled: (enabled: boolean) => void;
+  setLanternsEnabled: (enabled: boolean) => void;
   noteAimedLights: () => void;
   strikeNow: () => void;
   update: (dt: number, time: number, preset: TimeOfDayPreset) => void;
@@ -65,6 +66,7 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
   let weather: WeatherId = "clear";
   let mood = copyMood(CLEAR_MOOD);
   let enabled = true;
+  let lanternsEnabled = true;
   let groundY = 0;
   let backlightBase = host.lights.courtyardBacklight.intensity;
   const sanctuary = new Vector3();
@@ -76,6 +78,7 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
       host.water.setWeather(0, 0, 0);
       host.ripples.setRain(0);
       lanterns.setGlow(0, 0);
+      lanterns.group.visible = false;
       stars.setNight(0, 0);
       rain.mesh.visible = false;
       lightning.mesh.visible = false;
@@ -175,7 +178,8 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
     host.water.setAtmosphere(rgbToHex(waterRgb), rgbToHex(horizon));
     host.water.setWeather(rainAmount, stormT, nightT);
     host.ripples.setRain(rainAmount);
-    lanterns.setGlow(mood.lamps, flash);
+    lanterns.setGlow(lanternsEnabled ? mood.lamps : 0, flash);
+    if (!lanternsEnabled) lanterns.group.visible = false;
     stars.setNight(nightT, stormT);
     host.wind.setWeatherBoost(mix(1, mix(storm.wind, night.wind, nightT), Math.max(stormT, nightT)));
   };
@@ -196,6 +200,13 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
       groundY = nextGround;
       lanterns.setHeights(nextGround);
       host.ripples.setWaterY(waterY);
+    },
+    setLanternsEnabled: (next) => {
+      lanternsEnabled = next;
+      if (!next) {
+        lanterns.setGlow(0, 0);
+        lanterns.group.visible = false;
+      }
     },
     setEnabled: (next) => {
       enabled = next;

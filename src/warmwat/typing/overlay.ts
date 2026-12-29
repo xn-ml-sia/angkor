@@ -46,10 +46,24 @@ const CSS = `
 .warmwat-typing-line::placeholder {
   color: rgba(255, 244, 226, 0.38);
 }
+.warmwat-typing-close {
+  display: none;
+  pointer-events: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 236, 210, 0.42);
+  background: rgba(18, 16, 14, 0.55);
+  color: #fff6ea;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font: 14px/1.2 "Source Sans 3", "Segoe UI", sans-serif;
+}
 @media (max-width: 600px) {
   .warmwat-typing-line {
     font-size: 22px;
     min-height: 46px;
+  }
+  .warmwat-typing-close {
+    display: inline-flex;
   }
 }
 `;
@@ -57,6 +71,7 @@ const CSS = `
 export interface TypingOverlay {
   root: HTMLElement;
   input: HTMLTextAreaElement;
+  closeButton: HTMLButtonElement;
   setOpen: (open: boolean) => void;
   setText: (text: string) => void;
   dispose: () => void;
@@ -86,17 +101,20 @@ export function mountTypingOverlay(): TypingOverlay {
       spellcheck="false"
       enterkeyhint="done"
     ></textarea>
+    <button type="button" class="warmwat-typing-close" data-warmwat-typing-close>Close</button>
   `;
   document.body.append(root);
 
   const input = root.querySelector<HTMLTextAreaElement>("textarea");
-  if (!input) {
+  const closeButton = root.querySelector<HTMLButtonElement>("[data-warmwat-typing-close]");
+  if (!input || !closeButton) {
     throw new Error("Warm Wat typing overlay failed to mount");
   }
 
   return {
     root,
     input,
+    closeButton,
     setOpen(open) {
       root.classList.toggle("is-open", open);
       input.tabIndex = open ? 0 : -1;

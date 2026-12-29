@@ -7,6 +7,7 @@ export function mountWarmWatHud(
   host: HTMLElement,
   callbacks: {
     onWrite: () => void;
+    onRebuild: () => void;
     onNaga: () => void;
     onPostcard: () => void;
   },
@@ -19,6 +20,7 @@ export function mountWarmWatHud(
     <p class="hud-layer-label">Warm Wat</p>
     <div class="hud-layers" role="group" aria-label="Warm Wat">
       <button type="button" data-warmwat-write>Write</button>
+      <button type="button" data-warmwat-rebuild>Rebuild</button>
       <button type="button" data-warmwat-naga>Naga</button>
       <button type="button" data-warmwat-postcard hidden>Postcard</button>
     </div>
@@ -34,6 +36,9 @@ export function mountWarmWatHud(
 
   panel.querySelector("[data-warmwat-write]")?.addEventListener("click", () => {
     callbacks.onWrite();
+  });
+  panel.querySelector("[data-warmwat-rebuild]")?.addEventListener("click", () => {
+    callbacks.onRebuild();
   });
   panel.querySelector("[data-warmwat-naga]")?.addEventListener("click", () => {
     callbacks.onNaga();

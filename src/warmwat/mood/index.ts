@@ -261,7 +261,12 @@ export function moodPalette(mood: WatMood): MoodPalette {
   };
 }
 
-function applyPalette(scene: Scene, palette: MoodPalette, mood: WatMood): void {
+function applyPalette(
+  scene: Scene,
+  palette: MoodPalette,
+  mood: WatMood,
+  shadowLights: DirectionalLight[],
+): void {
   if (scene.background instanceof Color) {
     scene.background.set(palette.skyHorizon);
   } else {
@@ -273,12 +278,11 @@ function applyPalette(scene: Scene, palette: MoodPalette, mood: WatMood): void {
   }
 
   scratch.set(palette.sun);
-  scene.traverse((object) => {
-    if (object instanceof DirectionalLight && object.castShadow) {
-      object.color.copy(scratch);
-      object.intensity = mix(2.15, 0.55, clamp01(mood.night) * 0.85 + clamp01(mood.storm) * 0.55);
-    }
-  });
+  const intensity = mix(2.15, 0.55, clamp01(mood.night) * 0.85 + clamp01(mood.storm) * 0.55);
+  for (const light of shadowLights) {
+    light.color.copy(scratch);
+    light.intensity = intensity;
+  }
 }
 
 function ensureMood(mood: WatMood): void {
@@ -290,6 +294,13 @@ function ensureMood(mood: WatMood): void {
 export function createMood(host: WatHost): WatModule {
   ensureMood(host.mood);
   ensureMood(host.targetMood);
+
+  const shadowLights: DirectionalLight[] = [];
+  host.scene.traverse((object) => {
+    if (object instanceof DirectionalLight && object.castShadow) {
+      shadowLights.push(object);
+    }
+  });
 
   const unsubscribe = host.on((event) => {
     applyEvent(host.targetMood, event);
@@ -321,7 +332,7 @@ export function createMood(host: WatHost): WatModule {
       if (host.mood.flash < 0.002) host.mood.flash = 0;
       if (host.targetMood.flash < 0.002) host.targetMood.flash = 0;
 
-      applyPalette(host.scene, moodPalette(host.mood), host.mood);
+      applyPalette(host.scene, moodPalette(host.mood), host.mood, shadowLights);
     },
     dispose(): void {
       unsubscribe();

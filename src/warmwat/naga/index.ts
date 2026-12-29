@@ -6,6 +6,7 @@ import {
 } from "three";
 import { landmarkScenePosition, moatSceneBounds } from "../../geo/coordinates";
 import type { WatHost, WatModule } from "../host";
+import { cameraNearAngkor } from "../near";
 import { createNagaCreature, NAGA_BASE_DEPTH_M, NAGA_HEIGHT_M } from "./creature";
 import { clamp01, facetGeometry, ramp, stoneMaterial } from "./geom";
 
@@ -144,24 +145,34 @@ export function createNaga(host: WatHost): WatModule {
 
   return {
     update: (time: number, dt: number): void => {
+      const near = cameraNearAngkor(host);
       if (playing) {
         age += dt;
-        const lift = liftAt(age);
-        creature.setLift(lift, time);
-        // Root sits on the waterline; the modelled base stays below local y = 0.
-        creature.group.position.y = (lift - 1) * (NAGA_HEIGHT_M + NAGA_BASE_DEPTH_M);
-        if (!rose && lift > 0.18) {
-          rose = true;
-          burst(1.15);
-          host.sound("splash");
-        }
-        if (!dove && age >= RISE_S + HOLD_S) {
-          dove = true;
-          burst(0.9);
-          host.sound("splash");
+        if (near) {
+          root.visible = true;
+          const lift = liftAt(age);
+          creature.setLift(lift, time);
+          // Root sits on the waterline; the modelled base stays below local y = 0.
+          creature.group.position.y = (lift - 1) * (NAGA_HEIGHT_M + NAGA_BASE_DEPTH_M);
+          if (!rose && lift > 0.18) {
+            rose = true;
+            burst(1.15);
+            host.sound("splash");
+          }
+          if (!dove && age >= RISE_S + HOLD_S) {
+            dove = true;
+            burst(0.9);
+            host.sound("splash");
+          }
+        } else {
+          root.visible = false;
         }
         if (age >= SHOW_S) stop();
+      } else {
+        root.visible = false;
       }
+
+      if (!near) return;
 
       for (let i = rings.length - 1; i >= 0; i -= 1) {
         const ring = rings[i]!;

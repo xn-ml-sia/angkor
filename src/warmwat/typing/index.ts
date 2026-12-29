@@ -8,6 +8,7 @@ export interface TypingModule extends WatModule {
   isOpen(): boolean;
   text(): string;
   onText(listener: (text: string) => void): void;
+  onClose(listener: () => void): void;
 }
 
 const LIMIT = 160;
@@ -19,6 +20,7 @@ function cleanText(value: string): string {
 export function createTyping(host: WatHost): TypingModule {
   const overlay = mountTypingOverlay();
   const listeners = new Set<(text: string) => void>();
+  const closeListeners = new Set<() => void>();
   let open = false;
   let text = "";
 
@@ -62,9 +64,14 @@ export function createTyping(host: WatHost): TypingModule {
     overlay.input.focus({ preventScroll: true });
   };
 
+  const onCloseClick = () => {
+    for (const listener of closeListeners) listener();
+  };
+
   overlay.input.addEventListener("keydown", onKeyDown);
   overlay.input.addEventListener("keyup", stopWalkKeys);
   overlay.input.addEventListener("input", onInput);
+  overlay.closeButton.addEventListener("click", onCloseClick);
   window.addEventListener("pointerup", keepFocus);
 
   return {
@@ -73,9 +80,11 @@ export function createTyping(host: WatHost): TypingModule {
       overlay.input.removeEventListener("keydown", onKeyDown);
       overlay.input.removeEventListener("keyup", stopWalkKeys);
       overlay.input.removeEventListener("input", onInput);
+      overlay.closeButton.removeEventListener("click", onCloseClick);
       window.removeEventListener("pointerup", keepFocus);
       overlay.dispose();
       listeners.clear();
+      closeListeners.clear();
       open = false;
     },
     open(): void {
@@ -94,6 +103,9 @@ export function createTyping(host: WatHost): TypingModule {
     },
     onText(listener: (text: string) => void): void {
       listeners.add(listener);
+    },
+    onClose(listener: () => void): void {
+      closeListeners.add(listener);
     },
   };
 }
