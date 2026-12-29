@@ -12,6 +12,8 @@ const DYNAMIC_NAMES = new Set([
   "sky-dome",
   "crown-ripple",
   "gallery-atmosphere",
+  "pointcloud-style",
+  "pointcloud-motion",
 ]);
 
 function isRenderable(object: Object3D): boolean {

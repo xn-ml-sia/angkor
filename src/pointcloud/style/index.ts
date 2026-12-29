@@ -130,21 +130,33 @@ const VERTEX_SHADER = /* glsl */ `
 uniform float uSize;
 uniform float uPixelRatio;
 uniform float uRefDistance;
+uniform float uKeep;
+uniform float uFar;
 
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   float dist = max(1.0, -mvPosition.z);
-  float atten = clamp(uRefDistance / dist, 0.42, 2.15);
-  gl_PointSize = clamp(uSize * uPixelRatio * atten, 1.0 * uPixelRatio, 9.5 * uPixelRatio);
+  float attenMin = mix(0.42, 0.26, uFar);
+  float attenMax = mix(2.15, 0.95, uFar);
+  float sizeMax = mix(9.5, 2.6, uFar);
+  float atten = clamp(uRefDistance / dist, attenMin, attenMax);
+  float sizeScale = mix(1.0, 0.52, uFar);
+  gl_PointSize = clamp(uSize * uPixelRatio * atten * sizeScale, 1.0 * uPixelRatio, sizeMax * uPixelRatio);
+  float keepHash = fract(sin(dot(position.xz, vec2(12.9898, 78.233)) + position.y * 0.137) * 43758.5453);
+  if (keepHash > uKeep) {
+    gl_PointSize = 0.0;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
 }
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
 uniform vec3 uColor;
+uniform float uIntensity;
 
 void main() {
-  gl_FragColor = vec4(uColor, 1.0);
+  gl_FragColor = vec4(uColor * uIntensity, 1.0);
 }
 `;
 
@@ -255,6 +267,9 @@ function makeMaterial(
       uSize: { value: style.size },
       uPixelRatio: { value: renderer.getPixelRatio() },
       uRefDistance: { value: Math.max(80, camera.position.length() * 0.55) },
+      uKeep: { value: 1 },
+      uIntensity: { value: 1 },
+      uFar: { value: 0 },
     },
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -281,6 +296,7 @@ export function createCloudLayer(ctx: CloudContext, clouds: SegmentCloud[]): Clo
     const material = makeMaterial(style, ctx.renderer, ctx.camera);
     const points = new Points(geometry, material);
     points.name = `pointcloud-${cloud.segment}`;
+    points.userData.baseSize = style.size;
     points.frustumCulled = false;
     group.add(points);
     draws.set(cloud.segment, { points, material, geometry });
@@ -292,10 +308,21 @@ export function createCloudLayer(ctx: CloudContext, clouds: SegmentCloud[]): Clo
     object: group,
     update(_time: number, _dt: number): void {
       const pixelRatio = ctx.renderer.getPixelRatio();
-      const refDistance = Math.max(180, ctx.camera.position.length() * 0.72);
+      const camDist = Math.max(1, ctx.camera.position.length());
+      // Close views keep the lane look; Overview shrinks, thins, and dims additive pixels.
+      const far = Math.min(1, Math.max(0, (camDist - 180) / 520));
+      const refDistance =
+        far <= 0
+          ? Math.max(180, camDist * 0.72)
+          : Math.max(90, camDist * (0.72 - far * 0.46));
+      const keep = 1 - far * 0.58;
+      const intensity = 1 - far * 0.52;
       for (const draw of draws.values()) {
         draw.material.uniforms.uPixelRatio.value = pixelRatio;
         draw.material.uniforms.uRefDistance.value = refDistance;
+        draw.material.uniforms.uKeep.value = keep;
+        draw.material.uniforms.uIntensity.value = intensity;
+        draw.material.uniforms.uFar.value = far;
       }
     },
     setSegmentVisible(segment: Segment, visible: boolean): void {

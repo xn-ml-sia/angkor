@@ -1,4 +1,5 @@
 import { SEGMENTS, type Segment } from "../contract";
+import { SEGMENT_STYLES } from "../style";
 import "./panel.css";
 
 export type SegmentColours = Partial<Record<Segment, string>>;
@@ -16,31 +17,21 @@ const LABELS: Record<Segment, string> = {
   light: "Light",
 };
 
-const DEFAULT_COLOURS: Record<Segment, string> = {
-  tower: "#ff2a2a",
-  gallery: "#ff3ad8",
-  terrace: "#3ad8ff",
-  causeway: "#f2f2ff",
-  water: "#2a4cff",
-  terrain: "#3dff6a",
-  foliage: "#1aff3a",
-  temple: "#ff4a3a",
-  life: "#ff6ad8",
-  light: "#ffe14a",
-};
+function rgbToHex(color: readonly [number, number, number]): string {
+  const channel = (value: number) =>
+    Math.round(Math.min(1, Math.max(0, value)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${channel(color[0])}${channel(color[1])}${channel(color[2])}`;
+}
 
-const PIXEL_SIZE: Record<Segment, number> = {
-  tower: 4,
-  gallery: 3,
-  terrace: 3,
-  causeway: 2,
-  water: 2,
-  terrain: 1,
-  foliage: 1,
-  temple: 3,
-  life: 2,
-  light: 2,
-};
+const DEFAULT_COLOURS = Object.fromEntries(
+  SEGMENTS.map((segment) => [segment, rgbToHex(SEGMENT_STYLES[segment].color)]),
+) as Record<Segment, string>;
+
+const PIXEL_SIZE = Object.fromEntries(
+  SEGMENTS.map((segment) => [segment, Math.max(1, Math.round(SEGMENT_STYLES[segment].size))]),
+) as Record<Segment, number>;
 
 const SWATCH = 16;
 
@@ -97,16 +88,50 @@ export function createSegmentPanel(
   panel.className = "pc-segment-panel";
   panel.setAttribute("aria-label", "Point cloud segments");
 
+  const header = document.createElement("div");
+  header.className = "pc-segment-header";
+
   const kicker = document.createElement("p");
   kicker.className = "pc-segment-kicker";
   kicker.textContent = "Segments";
-  panel.append(kicker);
+
+  const collapse = document.createElement("button");
+  collapse.className = "pc-segment-collapse";
+  collapse.type = "button";
+  collapse.setAttribute("aria-expanded", "true");
+  collapse.setAttribute("aria-controls", "pc-segment-list");
+  collapse.textContent = "Hide";
+
+  header.append(kicker, collapse);
+  panel.append(header);
 
   const list = document.createElement("ul");
   list.className = "pc-segment-list";
+  list.id = "pc-segment-list";
   panel.append(list);
 
   const cleanups: Array<() => void> = [];
+
+  const compactQuery = window.matchMedia("(max-width: 980px), (max-height: 680px)");
+  const setCollapsed = (collapsed: boolean) => {
+    panel.classList.toggle("is-collapsed", collapsed);
+    collapse.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    collapse.textContent = collapsed ? "Show" : "Hide";
+    list.hidden = collapsed;
+  };
+  setCollapsed(compactQuery.matches);
+
+  const onCollapse = () => {
+    setCollapsed(!panel.classList.contains("is-collapsed"));
+  };
+  collapse.addEventListener("click", onCollapse);
+  cleanups.push(() => collapse.removeEventListener("click", onCollapse));
+
+  const onCompactChange = () => {
+    if (compactQuery.matches) setCollapsed(true);
+  };
+  compactQuery.addEventListener("change", onCompactChange);
+  cleanups.push(() => compactQuery.removeEventListener("change", onCompactChange));
 
   for (const segment of SEGMENTS) {
     const item = document.createElement("li");

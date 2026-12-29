@@ -6,9 +6,9 @@
   --pc-border: var(--panel-border, rgba(244, 239, 230, 0.14));
   pointer-events: auto;
   box-sizing: border-box;
-  width: min(228px, calc(100vw - 24px));
-  max-height: calc(100vh - 44px);
-  overflow: auto;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
   padding: 10px 10px 8px;
   color: var(--pc-ink);
   font-family: "Source Sans 3", "Segoe UI", sans-serif;
@@ -19,12 +19,45 @@
   image-rendering: pixelated;
 }
 
-.pc-segment-kicker {
+.pc-segment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0 0 6px;
+}
+
+.pc-segment-kicker {
+  margin: 0;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 11px;
   color: var(--pc-accent);
+}
+
+.pc-segment-collapse {
+  appearance: none;
+  border: 1px solid var(--pc-border);
+  background: transparent;
+  color: var(--pc-accent-strong);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pc-segment-collapse:hover,
+.pc-segment-collapse:focus-visible {
+  border-color: rgba(215, 178, 122, 0.7);
+  outline: 2px solid var(--pc-accent-strong);
+  outline-offset: 1px;
+}
+
+.pc-segment-panel.is-collapsed .pc-segment-header {
+  margin: 0;
 }
 
 .pc-segment-list {
@@ -33,6 +66,10 @@
   list-style: none;
   display: grid;
   gap: 1px;
+}
+
+.pc-segment-list[hidden] {
+  display: none;
 }
 
 .pc-segment-row {
@@ -117,9 +154,8 @@
 
 @media (max-width: 760px) {
   .pc-segment-panel {
-    width: min(100%, calc(100vw - 24px));
-    max-height: min(46vh, 360px);
-    padding: 10px;
+    width: 100%;
+    padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .pc-segment-list {
@@ -130,5 +166,9 @@
   .pc-segment-row {
     min-height: 44px;
     padding: 6px;
+  }
+
+  .pc-segment-panel.is-collapsed {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 }
