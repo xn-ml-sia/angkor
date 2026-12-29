@@ -17,9 +17,9 @@ export interface WaterMask {
 }
 
 const MASK_SIZE: Record<WatQuality, number> = {
-  high: 1024,
-  balanced: 512,
-  lite: 256,
+  high: 2048,
+  balanced: 1024,
+  lite: 512,
 };
 
 const FOAM_RANGE_M = 14;

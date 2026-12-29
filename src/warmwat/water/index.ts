@@ -60,18 +60,12 @@ export function createWater(host: WatHost): WaterModule {
   const bounds = overlaySize(host);
   const ripples: LiveRipple[] = [];
   const rippleUniforms = Array.from({ length: MAX_RIPPLES }, () => new Vector4());
-  let mesh: Mesh | null = null;
+  const meshes: Mesh[] = [];
+  const geometries: PlaneGeometry[] = [];
   let material: ShaderMaterial | null = null;
-  let geometry: PlaneGeometry | null = null;
   let clock = 0;
 
   if (mask && bounds) {
-    const width = bounds.maxX - bounds.minX;
-    const depth = bounds.maxZ - bounds.minZ;
-    const segments = GRID[host.quality];
-    geometry = new PlaneGeometry(width, depth, segments, segments);
-    geometry.rotateX(-Math.PI / 2);
-
     material = new ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
@@ -101,21 +95,41 @@ export function createWater(host: WatHost): WaterModule {
       polygonOffsetUnits: -1,
     });
 
-    mesh = new Mesh(geometry, material);
-    mesh.name = "warmwat-water-overlay";
-    mesh.position.set(
-      (bounds.minX + bounds.maxX) * 0.5,
-      host.waterY + 0.04,
-      (bounds.minZ + bounds.maxZ) * 0.5,
-    );
-    mesh.renderOrder = 4;
-    mesh.frustumCulled = false;
-    group.add(mesh);
+    for (const area of host.waterAreas) {
+      const minX = Math.min(area.minX, area.maxX);
+      const maxX = Math.max(area.minX, area.maxX);
+      const minZ = Math.min(area.minZ, area.maxZ);
+      const maxZ = Math.max(area.minZ, area.maxZ);
+      const width = maxX - minX;
+      const depth = maxZ - minZ;
+      if (width < 1 || depth < 1) continue;
+      const span = Math.max(width, depth);
+      const density = span < 140 ? 1.15 : 6.5;
+      const segments = Math.max(
+        24,
+        Math.min(GRID[host.quality] * 2, Math.round(span / density)),
+      );
+      const geometry = new PlaneGeometry(width, depth, segments, segments);
+      geometry.rotateX(-Math.PI / 2);
+      geometries.push(geometry);
+
+      const mesh = new Mesh(geometry, material);
+      mesh.name = `warmwat-water-overlay-${area.name}`;
+      mesh.position.set(
+        (minX + maxX) * 0.5,
+        host.waterY + 0.04,
+        (minZ + maxZ) * 0.5,
+      );
+      mesh.renderOrder = 4;
+      mesh.frustumCulled = false;
+      meshes.push(mesh);
+      group.add(mesh);
+    }
   }
 
   const writeRipples = () => {
     if (!material) return;
-    const live = ripples.filter((ripple) => clock - ripple.start < 3.2);
+    const live = ripples.filter((ripple) => clock - ripple.start < 2.4);
     ripples.length = 0;
     ripples.push(...live);
     for (let i = 0; i < MAX_RIPPLES; i += 1) {
@@ -149,8 +163,8 @@ export function createWater(host: WatHost): WaterModule {
     update: (time, dt) => {
       clock = time;
       void dt;
-      if (!material || !mesh) return;
-      mesh.position.y = host.waterY + 0.04;
+      if (!material || meshes.length === 0) return;
+      for (const mesh of meshes) mesh.position.y = host.waterY + 0.04;
       material.uniforms.uTime.value = time;
       material.uniforms.uStorm.value = host.mood.storm;
       material.uniforms.uRain.value = host.mood.rain;
@@ -164,7 +178,7 @@ export function createWater(host: WatHost): WaterModule {
     },
     dispose: () => {
       host.scene.remove(group);
-      geometry?.dispose();
+      for (const geometry of geometries) geometry.dispose();
       material?.dispose();
       mask?.dispose();
     },
