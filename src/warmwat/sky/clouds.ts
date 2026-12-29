@@ -12,7 +12,6 @@ interface CloudCluster {
   group: Group;
   restY: number;
   phase: number;
-  idle: boolean;
 }
 
 export interface PaintedClouds {
@@ -52,10 +51,10 @@ export function createPaintedClouds(quality: WatQuality, groundY: number): Paint
     const cluster = new Group();
     const blobs = 5 + Math.floor(hash(i + 2) * 3);
     const angle = hash(i + 11) * Math.PI * 2;
-    const radius = 780 + hash(i + 19) * 860;
+    const radius = 980 + hash(i + 19) * 720;
     const cx = Math.cos(angle) * radius;
     const cz = Math.sin(angle) * radius;
-    const cy = groundY + 78 + hash(i + 29) * 54;
+    const cy = groundY + 310 + hash(i + 29) * 90;
 
     for (let k = 0; k < blobs; k += 1) {
       const mesh = new Mesh(geometry, material);
@@ -78,7 +77,6 @@ export function createPaintedClouds(quality: WatQuality, groundY: number): Paint
       group: cluster,
       restY: cy,
       phase: hash(i + 5) * Math.PI * 2,
-      idle: i < 4,
     });
   }
 
@@ -91,9 +89,9 @@ export function createPaintedClouds(quality: WatQuality, groundY: number): Paint
       painted.copy(palette.cloudShade).lerp(palette.cloudLit, idle ? 0.72 : 0.58);
       material.color.copy(painted);
       const nightWash = palette.starAmount;
-      material.opacity = idle ? 0.16 : nightWash > 0.45 ? 0 : 0.5 + moodClouds * 0.28;
+      material.opacity = idle || nightWash > 0.45 ? 0 : 0.5 + moodClouds * 0.28;
       for (const cluster of clusters) {
-        cluster.group.visible = nightWash > 0.45 ? false : idle ? cluster.idle : true;
+        cluster.group.visible = !idle && nightWash <= 0.45;
         if (!cluster.group.visible) continue;
         cluster.group.position.y =
           cluster.restY + Math.sin(time * 0.18 + cluster.phase) * (idle ? 1.4 : 3.2);
