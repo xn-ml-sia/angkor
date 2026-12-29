@@ -61,6 +61,7 @@ import { CourtyardInput } from "./courtyardInput";
 import { exposeFilmApi } from "./filmApi";
 import { aimActiveLights } from "./lightingAim";
 import { mountWarmWatHud, type WarmWatHudHandles } from "../warmwat/hud";
+import { moodPalette } from "../warmwat/mood";
 import { createWarmWatRuntime, type WarmWatRuntime } from "../warmwat/runtime";
 import type { WatEvent } from "../warmwat/host";
 import { LoadQueue } from "./loadQueue";
@@ -122,6 +123,10 @@ export class AngkorApp {
   private readonly warmwatHud: WarmWatHudHandles;
   private weatherSyncFromHost = false;
   private warmwatReady = false;
+  private typingBound = false;
+  private revealProgress = 1;
+  private lastNagaRipple = 0;
+  private nagaWasVisible = false;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
@@ -207,6 +212,7 @@ export class AngkorApp {
       onSoundToggle: (enabled) => {
         void this.sound.setEnabled(enabled).then(() => {
           this.hud.setSoundEnabled(this.sound.enabled);
+          this.warmwat.setSoundEnabled(this.sound.enabled);
         });
       },
       onFilmMode: () => this.enterFilmMode(0, true),
@@ -247,7 +253,14 @@ export class AngkorApp {
       quality: "high",
     });
     this.warmwat.host.on((event) => this.onWarmWatEvent(event));
-    this.warmwatHud = mountWarmWatHud(hudRoot, () => this.warmwat.host.emit("naga"));
+    this.warmwatHud = mountWarmWatHud(hudRoot, {
+      onWrite: () => this.openWarmWatTyping(),
+      onNaga: () => this.warmwat.host.emit("naga"),
+      onPostcard: () => {
+        void this.downloadWarmWatPostcard();
+      },
+    });
+    this.warmwat.setSoundEnabled(this.sound.enabled);
     if (this.filmMode) {
       this.weather.setEnabled(false);
       this.weatherHud.setVisible(false);
@@ -401,6 +414,7 @@ export class AngkorApp {
     }
 
     this.cameraRig.updateTween();
+    this.walkFly.enabled = !this.warmwat.typing()?.isOpen();
     this.walkFly.update(dt, this.reconstruction.groundY, this.courtyardInput.shiftHeld);
     this.controls.update();
     const zoom = this.syncZoom();
@@ -410,6 +424,8 @@ export class AngkorApp {
     this.weather.update(Math.min(0.35, frameDt), time / 1000, TIME_OF_DAY[this.timeOfDay]);
     this.warmwat.setQuality(this.renderRuntime.getSettings().tier);
     this.warmwat.update(time / 1000, Math.min(0.35, frameDt));
+    this.syncWarmWatRevealAndPeople();
+    this.rippleNagaIfVisible(time / 1000);
     this.courtyard.update(dt, this.wind);
     this.reconstruction.update(time / 1000);
     this.lowpoly.update(this.wind);
@@ -429,6 +445,9 @@ export class AngkorApp {
     );
     this.tileset.update(this.camera, this.renderer);
     this.reassertExplorationAtmosphere();
+    if (this.warmwat.isActive() && this.revealProgress < 0.999) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderRuntime.beginFrame({
       filmActive: false,
       courtyardLive:
@@ -465,8 +484,10 @@ export class AngkorApp {
     this.weather.setEnabled(false);
     this.weatherHud.setVisible(false);
     this.weatherWasActive = false;
+    this.closeWarmWatTyping(true);
     this.warmwat.setActive(false);
     this.warmwatHud.setVisible(false);
+    this.warmwatHud.setPostcardVisible(false);
     this.filmHud.setVisible(true);
     this.filmHud.setHeadless(this.filmHeadless);
     this.renderRuntime.setFilmLocked(true);
@@ -592,6 +613,8 @@ export class AngkorApp {
       this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
       this.weather.setHeights(this.reconstruction.groundY, this.reconstruction.waterY);
       this.warmwat.setHeights(this.reconstruction.groundY, this.reconstruction.waterY);
+      this.warmwat.reveal()?.restore();
+      this.revealProgress = 1;
       this.renderRuntime.markWorldChanged();
     }
     if (!result.reconstructionApplied) return;
@@ -656,7 +679,14 @@ export class AngkorApp {
       this.reconstruction.groundY,
     );
     this.park?.setLod(zoom.altitudeM);
+    this.ensureWarmWatSkyFar();
     return zoom;
+  }
+
+  private ensureWarmWatSkyFar(): void {
+    if (!this.warmwat.isActive() || this.camera.far >= CAMERA_FAR) return;
+    this.camera.far = CAMERA_FAR;
+    this.camera.updateProjectionMatrix();
   }
 
   private applyPreset(id: CameraPresetId, animate: boolean): void {
@@ -726,6 +756,8 @@ export class AngkorApp {
     this.ripples.setWaterY(BAKED_ELEVATION.waterY);
     this.weather.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
     this.warmwat.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
+    this.warmwat.reveal()?.restore();
+    this.revealProgress = 1;
     this.courtyard.setGroundY(BAKED_ELEVATION.groundY);
     this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
     syncPresetElevations(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
@@ -760,6 +792,11 @@ export class AngkorApp {
 
   private onWarmWatEvent(event: WatEvent): void {
     if (this.filmMode || !this.warmwat.isActive()) return;
+    if (event === "dawn") this.setTimeOfDay("dawn");
+    if (event === "evening") {
+      this.setTimeOfDay("dusk");
+      if (this.warmwat.typing()?.isOpen()) this.offerWarmWatPostcard();
+    }
     const next: WeatherId | null =
       event === "storm" || event === "rain"
         ? "monsoon"
@@ -777,8 +814,120 @@ export class AngkorApp {
   private syncWarmWatActivity(): void {
     if (!this.warmwatReady) return;
     const active = !this.filmMode && this.layerMode !== "tiles";
+    if (!active) this.closeWarmWatTyping(true);
     this.warmwat.setActive(active);
+    this.warmwat.setSoundEnabled(this.sound.enabled);
     this.warmwatHud.setVisible(active);
+    if (!active) {
+      this.typingBound = false;
+      this.warmwatHud.setPostcardVisible(false);
+      this.revealProgress = 1;
+      this.setPresetBarVisible(true);
+      this.walkFly.enabled = true;
+    } else {
+      this.bindWarmWatTyping();
+    }
+  }
+
+  private bindWarmWatTyping(): void {
+    const typing = this.warmwat.typing();
+    if (!typing || this.typingBound) return;
+    this.typingBound = true;
+    typing.onText((text) => this.onWarmWatTyped(text));
+  }
+
+  private openWarmWatTyping(): void {
+    const typing = this.warmwat.typing();
+    if (!typing || this.filmMode || this.layerMode === "tiles") return;
+    this.bindWarmWatTyping();
+    if (typing.isOpen()) {
+      this.closeWarmWatTyping(true);
+      return;
+    }
+    typing.open();
+    this.setPresetBarVisible(false);
+    this.setWalkHintVisible(false);
+    this.hudRootEl.classList.add("is-warmwat-typing");
+    this.walkFly.enabled = false;
+    if (typing.text().trim().length === 0) {
+      this.revealProgress = 0;
+      this.warmwat.reveal()?.setProgress(0);
+      this.renderer.shadowMap.needsUpdate = true;
+    } else {
+      this.onWarmWatTyped(typing.text());
+    }
+  }
+
+  private closeWarmWatTyping(restoreReveal: boolean): void {
+    const typing = this.warmwat.typing();
+    typing?.close();
+    this.setPresetBarVisible(true);
+    this.setWalkHintVisible(true);
+    this.hudRootEl.classList.remove("is-warmwat-typing");
+    this.walkFly.enabled = true;
+    if (restoreReveal) {
+      this.warmwat.reveal()?.restore();
+      this.revealProgress = 1;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
+  private onWarmWatTyped(text: string): void {
+    if (!this.warmwat.typing()?.isOpen()) return;
+    const progress = Math.min(1, text.length / 40);
+    this.revealProgress = progress;
+    this.warmwat.reveal()?.setProgress(progress);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private offerWarmWatPostcard(): void {
+    this.revealProgress = 1;
+    this.warmwat.reveal()?.setProgress(1);
+    this.warmwatHud.setPostcardVisible(true);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private async downloadWarmWatPostcard(): Promise<void> {
+    const extras = this.warmwat.extras();
+    const typing = this.warmwat.typing();
+    if (!extras || !typing) return;
+    const canvas = await extras.postcard(typing.text());
+    const link = document.createElement("a");
+    link.download = "angkor-wat-postcard.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
+  private setPresetBarVisible(visible: boolean): void {
+    const bar = this.hudRootEl.querySelector<HTMLElement>(".hud-presets");
+    if (!bar) return;
+    bar.hidden = !visible;
+    bar.style.display = visible ? "" : "none";
+  }
+
+  private setWalkHintVisible(visible: boolean): void {
+    const hint = this.hudRootEl.querySelector<HTMLElement>(".hud-hint");
+    if (!hint) return;
+    hint.hidden = !visible;
+    hint.style.display = visible ? "" : "none";
+  }
+
+  private syncWarmWatRevealAndPeople(): void {
+    const people = this.scene.getObjectByName("warmwat-people");
+    if (!people) return;
+    const typingOpen = Boolean(this.warmwat.typing()?.isOpen());
+    people.visible = !(typingOpen && this.revealProgress < 0.999);
+  }
+
+  private rippleNagaIfVisible(time: number): void {
+    const naga = this.scene.getObjectByName("warmwat-naga");
+    const water = this.warmwat.water();
+    if (!naga || !water) return;
+    if (naga.visible && (!this.nagaWasVisible || time - this.lastNagaRipple > 0.45)) {
+      water.ripple(naga.position.x, naga.position.z, this.nagaWasVisible ? 0.7 : 1.2);
+      this.lastNagaRipple = time;
+    }
+    this.nagaWasVisible = naga.visible;
   }
 
   private reassertExplorationAtmosphere(): void {
@@ -802,6 +951,30 @@ export class AngkorApp {
       this.aimActiveLights();
     }
     this.applyWeatherAtmosphere();
+    this.applyWarmWatMoodPalette();
+  }
+
+  private applyWarmWatMoodPalette(): void {
+    if (!this.warmwat.isActive() || this.filmMode) return;
+    if (!moodIsClear(this.weather.getMood())) return;
+    if (this.timeOfDay === "dawn" || this.timeOfDay === "dusk") return;
+    const mood = this.warmwat.host.mood;
+    const weight = mood.rainbow + mood.lamps;
+    if (weight < 0.04) return;
+    const palette = moodPalette(mood);
+    const preset = TIME_OF_DAY[this.timeOfDay];
+    this.sky.setTimeOfDay(
+      {
+        ...preset,
+        skyZenith: palette.skyTop,
+        skyHorizon: palette.skyHorizon,
+        fogColor: palette.fog,
+        waterColor: palette.water,
+        sunColor: palette.sun,
+      },
+      this.lights.sun.position.clone().sub(this.lights.sun.target.position).normalize(),
+    );
+    this.reconstruction.water.setAtmosphere(palette.water, palette.skyHorizon);
   }
 
   private applyWeatherAtmosphere(): void {
@@ -897,6 +1070,13 @@ export class AngkorApp {
       setWeather: (id: WeatherId) => this.setWeather(id),
       strikeWeather: () => this.weather.strikeNow(),
       emitWarmWat: (event: WatEvent) => this.warmwat.host.emit(event),
+      openWarmWatTyping: () => this.openWarmWatTyping(),
+      closeWarmWatTyping: () => this.closeWarmWatTyping(true),
+      warmwatTyping: () => ({
+        open: Boolean(this.warmwat.typing()?.isOpen()),
+        text: this.warmwat.typing()?.text() ?? "",
+        revealProgress: this.revealProgress,
+      }),
       frameNaga: () => {
         const naga = this.scene.getObjectByName("warmwat-naga");
         if (!naga) return null;

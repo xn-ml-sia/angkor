@@ -13,6 +13,7 @@ const MOVE_KEYS = new Set([
 ]);
 
 export class WalkFlyControls {
+  enabled = true;
   private readonly keys = new Set<string>();
   private readonly forward = new Vector3();
   private readonly right = new Vector3();
@@ -28,7 +29,7 @@ export class WalkFlyControls {
   }
 
   update(dt: number, groundY: number, shiftHeld: boolean): void {
-    if (this.keys.size === 0) return;
+    if (!this.enabled || this.keys.size === 0) return;
 
     this.camera.getWorldDirection(this.forward);
     this.forward.y = 0;
@@ -66,7 +67,7 @@ export class WalkFlyControls {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    if (!MOVE_KEYS.has(event.code)) return;
+    if (!this.enabled || !MOVE_KEYS.has(event.code)) return;
     event.preventDefault();
     this.keys.add(event.code);
   };

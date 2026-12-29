@@ -101,6 +101,22 @@ body,
   line-height: 1.1;
 }
 
+.warmwat-typing {
+  bottom: max(22vh, 148px) !important;
+}
+
+@media (max-width: 760px) {
+  .warmwat-typing {
+    top: 34%;
+    bottom: auto !important;
+  }
+
+  #hud-root.is-warmwat-typing .hud-telemetry,
+  #hud-root.is-warmwat-typing .hud-hint {
+    display: none;
+  }
+}
+
 .hud-presets {
   position: absolute;
   left: 24px;

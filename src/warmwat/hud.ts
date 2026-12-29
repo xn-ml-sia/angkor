@@ -1,10 +1,15 @@
 export interface WarmWatHudHandles {
   setVisible: (visible: boolean) => void;
+  setPostcardVisible: (visible: boolean) => void;
 }
 
 export function mountWarmWatHud(
   host: HTMLElement,
-  onNaga: () => void,
+  callbacks: {
+    onWrite: () => void;
+    onNaga: () => void;
+    onPostcard: () => void;
+  },
 ): WarmWatHudHandles {
   const panel = document.createElement("div");
   panel.className = "hud-warmwat";
@@ -13,7 +18,9 @@ export function mountWarmWatHud(
   panel.innerHTML = `
     <p class="hud-layer-label">Warm Wat</p>
     <div class="hud-layers" role="group" aria-label="Warm Wat">
+      <button type="button" data-warmwat-write>Write</button>
       <button type="button" data-warmwat-naga>Naga</button>
+      <button type="button" data-warmwat-postcard hidden>Postcard</button>
     </div>
   `;
 
@@ -23,14 +30,26 @@ export function mountWarmWatHud(
   else if (timeOfDay) timeOfDay.after(panel);
   else host.appendChild(panel);
 
+  const postcard = panel.querySelector<HTMLButtonElement>("[data-warmwat-postcard]");
+
+  panel.querySelector("[data-warmwat-write]")?.addEventListener("click", () => {
+    callbacks.onWrite();
+  });
   panel.querySelector("[data-warmwat-naga]")?.addEventListener("click", () => {
-    onNaga();
+    callbacks.onNaga();
+  });
+  postcard?.addEventListener("click", () => {
+    callbacks.onPostcard();
   });
 
   return {
     setVisible: (visible) => {
       panel.hidden = !visible;
       panel.style.display = visible ? "" : "none";
+    },
+    setPostcardVisible: (visible) => {
+      if (!postcard) return;
+      postcard.hidden = !visible;
     },
   };
 }
