@@ -1,7 +1,9 @@
 import {
+  CanvasTexture,
   ConeGeometry,
   CylinderGeometry,
-  IcosahedronGeometry,
+  PlaneGeometry,
+  SRGBColorSpace,
   type BufferGeometry,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -15,42 +17,59 @@ function mergeFaceted(parts: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-/** Chunky paper lantern: warm body, slightly brighter cap, wood collar. */
+/** Chunky paper lantern sized to read across the moat and ponds. */
 export function createPaperLanternGeometry(): BufferGeometry {
-  const body = new CylinderGeometry(0.38, 0.3, 0.72, 6);
-  body.translate(0, 0.42, 0);
-  const cap = new CylinderGeometry(0.22, 0.38, 0.14, 6);
-  cap.translate(0, 0.85, 0);
-  const collar = new CylinderGeometry(0.12, 0.16, 0.08, 6);
-  collar.translate(0, 0.04, 0);
+  const body = new CylinderGeometry(0.72, 0.56, 1.35, 6);
+  body.translate(0, 0.78, 0);
+  const cap = new CylinderGeometry(0.4, 0.72, 0.26, 6);
+  cap.translate(0, 1.58, 0);
+  const collar = new CylinderGeometry(0.2, 0.28, 0.12, 6);
+  collar.translate(0, 0.06, 0);
   return mergeFaceted([body, cap, collar]);
 }
 
-/** Causeway / entrance post with a small laterite foot. */
+/** Causeway post tall enough for the lamp head to sit above the naga rail. */
 export function createLampPostGeometry(): BufferGeometry {
-  const foot = new CylinderGeometry(0.16, 0.2, 0.18, 6);
-  foot.translate(0, 0.09, 0);
-  const post = new CylinderGeometry(0.055, 0.07, 2.35, 6);
-  post.translate(0, 1.3, 0);
-  const arm = new CylinderGeometry(0.035, 0.035, 0.28, 5);
+  const foot = new CylinderGeometry(0.18, 0.22, 0.16, 6);
+  foot.translate(0, 0.08, 0);
+  const post = new CylinderGeometry(0.06, 0.08, 3.15, 6);
+  post.translate(0, 1.7, 0);
+  const arm = new CylinderGeometry(0.04, 0.04, 0.34, 5);
   arm.rotateZ(Math.PI * 0.5);
-  arm.translate(0.12, 2.42, 0);
+  arm.translate(0.14, 3.22, 0);
   return mergeFaceted([foot, post, arm]);
 }
 
-/** Amber lamp head with a simple roof, hung from the post. */
+/** Amber lamp head with a simple roof, hung above the railing. */
 export function createLampHeadGeometry(): BufferGeometry {
-  const roof = new ConeGeometry(0.22, 0.14, 6);
-  roof.translate(0.22, 2.58, 0);
-  const glass = new CylinderGeometry(0.13, 0.11, 0.28, 6);
-  glass.translate(0.22, 2.36, 0);
-  const base = new CylinderGeometry(0.14, 0.14, 0.04, 6);
-  base.translate(0.22, 2.2, 0);
+  const roof = new ConeGeometry(0.26, 0.16, 6);
+  roof.translate(0.26, 3.42, 0);
+  const glass = new CylinderGeometry(0.16, 0.13, 0.34, 6);
+  glass.translate(0.26, 3.16, 0);
+  const base = new CylinderGeometry(0.17, 0.17, 0.05, 6);
+  base.translate(0.26, 2.96, 0);
   return mergeFaceted([roof, glass, base]);
 }
 
-export function createGlowGeometry(): BufferGeometry {
-  const glow = new IcosahedronGeometry(0.48, 0);
-  facetGeometry(glow);
-  return glow;
+export function createGlowSpriteGeometry(): BufferGeometry {
+  return new PlaneGeometry(1, 1);
+}
+
+export function createGlowSpriteTexture(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Unable to paint lantern glow sprite");
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(255, 228, 160, 1)");
+  gradient.addColorStop(0.28, "rgba(255, 168, 72, 0.62)");
+  gradient.addColorStop(0.62, "rgba(255, 122, 42, 0.18)");
+  gradient.addColorStop(1, "rgba(255, 110, 30, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
 }
