@@ -63,11 +63,11 @@ export function createSkyDome(): SkyDome {
         sky += sunColor * glow * 0.22 * (1.0 - storm * 0.85) * (1.0 - night);
         if (storm > 0.001 || rain > 0.001) {
           float band = smoothstep(0.02, 0.38, h);
-          sky = mix(sky, sky * vec3(0.62, 0.68, 0.74), storm * 0.55);
-          sky += vec3(0.04, 0.05, 0.06) * rain * band;
+          sky = mix(sky, sky * vec3(0.38, 0.44, 0.52), storm * 0.72);
+          sky += vec3(0.03, 0.035, 0.045) * rain * band;
         }
         if (night > 0.001) {
-          sky = mix(sky, sky * vec3(0.42, 0.5, 0.78), night * 0.35);
+          sky = mix(sky, sky * vec3(0.22, 0.3, 0.55), night * 0.62);
         }
         sky += vec3(0.72, 0.8, 1.0) * flash * (0.18 + 0.55 * max(dir.y, 0.0));
         gl_FragColor = vec4(sky, 1.0);

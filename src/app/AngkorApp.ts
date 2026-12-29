@@ -732,6 +732,7 @@ export class AngkorApp {
       this.sky.setWeatherMood(0, 0, 0, 0);
       this.wind.setWeatherBoost(1);
       this.ripples.setRain(0);
+      this.lights.courtyardBacklight.color.set(0xffd7a1);
       this.aimActiveLights();
       this.weather.applyAtmosphere(preset);
       this.weatherWasActive = false;
@@ -750,6 +751,7 @@ export class AngkorApp {
       this.reconstruction,
       this.courtyard,
     );
+    this.weather.noteAimedLights();
   }
 
   private readonly resize = () => {

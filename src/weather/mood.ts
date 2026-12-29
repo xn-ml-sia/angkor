@@ -33,7 +33,7 @@ export const CLEAR_MOOD: WeatherMood = {
 
 export const WEATHER_TARGETS: Record<WeatherId, WeatherMood> = {
   clear: { ...CLEAR_MOOD },
-  monsoon: { storm: 1, rain: 1, night: 0, lamps: 0.28, flash: 0 },
+  monsoon: { storm: 1, rain: 1, night: 0, lamps: 0.12, flash: 0 },
   night: { storm: 0, rain: 0, night: 1, lamps: 1, flash: 0 },
 };
 
@@ -46,32 +46,32 @@ export const WEATHER_LIST: Array<{ id: WeatherId; label: string }> = [
 /** Warm Island storm / night rows, remapped onto Angkor's linear colours. */
 export const WEATHER_TABLE: Record<"storm" | "night", WeatherMoodRow> = {
   storm: {
-    skyZenith: [0.11, 0.15, 0.25],
-    skyHorizon: [0.5, 0.56, 0.54],
-    skyLow: [0.22, 0.26, 0.33],
-    fog: [0.34, 0.4, 0.45],
-    fogNearScale: 0.42,
-    fogFarScale: 0.48,
-    sunScale: 0.28,
-    hemiScale: 0.52,
-    ambientScale: 0.58,
-    fillScale: 0.45,
-    water: [0.08, 0.2, 0.25],
-    wind: 1.85,
+    skyZenith: [0.05, 0.07, 0.12],
+    skyHorizon: [0.26, 0.3, 0.33],
+    skyLow: [0.1, 0.12, 0.16],
+    fog: [0.16, 0.19, 0.23],
+    fogNearScale: 0.34,
+    fogFarScale: 0.4,
+    sunScale: 0.2,
+    hemiScale: 0.4,
+    ambientScale: 0.46,
+    fillScale: 0.42,
+    water: [0.05, 0.12, 0.16],
+    wind: 2.15,
   },
   night: {
-    skyZenith: [0.022, 0.045, 0.17],
-    skyHorizon: [0.24, 0.27, 0.5],
-    skyLow: [0.06, 0.13, 0.33],
-    fog: [0.15, 0.16, 0.3],
-    fogNearScale: 0.55,
-    fogFarScale: 0.62,
-    sunScale: 0.08,
-    hemiScale: 0.3,
-    ambientScale: 0.34,
-    fillScale: 0.36,
-    water: [0.035, 0.09, 0.19],
-    wind: 0.72,
+    skyZenith: [0.012, 0.02, 0.07],
+    skyHorizon: [0.07, 0.1, 0.22],
+    skyLow: [0.03, 0.05, 0.12],
+    fog: [0.05, 0.07, 0.14],
+    fogNearScale: 0.48,
+    fogFarScale: 0.55,
+    sunScale: 0.045,
+    hemiScale: 0.16,
+    ambientScale: 0.18,
+    fillScale: 0.2,
+    water: [0.02, 0.045, 0.1],
+    wind: 0.62,
   },
 };
 
@@ -118,9 +118,11 @@ export function moodIsClear(mood: WeatherMood): boolean {
 
 export function blendMood(current: WeatherMood, target: WeatherMood, dt: number, rate = 1.65): WeatherMood {
   const t = 1 - Math.exp(-rate * dt);
+  const rainRate = target.rain < current.rain ? 5.4 : rate;
+  const rainT = 1 - Math.exp(-rainRate * dt);
   return {
     storm: mix(current.storm, target.storm, t),
-    rain: mix(current.rain, target.rain, t),
+    rain: mix(current.rain, target.rain, rainT),
     night: mix(current.night, target.night, t),
     lamps: mix(current.lamps, target.lamps, t),
     flash: current.flash,

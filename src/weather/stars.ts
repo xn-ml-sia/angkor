@@ -33,7 +33,7 @@ function fillStars(count: number): { positions: Float32Array; sizes: Float32Arra
     positions[i * 3] = Math.cos(theta) * r * 42000;
     positions[i * 3 + 1] = y * 42000;
     positions[i * 3 + 2] = Math.sin(theta) * r * 42000;
-    sizes[i] = 1.6 + Math.random() * 2.8;
+    sizes[i] = 2.1 + Math.random() * 3.2;
   }
   return { positions, sizes };
 }

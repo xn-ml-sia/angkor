@@ -11,9 +11,9 @@ import type { QualityTier } from "../render/quality";
 import type { WindField } from "../living/windField";
 
 const RAIN_COUNTS: Record<QualityTier, number> = {
-  high: 2400,
-  balanced: 1200,
-  lite: 420,
+  high: 3800,
+  balanced: 1900,
+  lite: 720,
 };
 
 export interface RainField {
@@ -75,18 +75,18 @@ export function createRainField(): RainField {
       rebuild(next);
     },
     update: (dt, camera, wind, rain, flash) => {
-      mesh.visible = rain > 0.02;
-      material.opacity = Math.min(0.72, 0.18 + rain * 0.5 + flash * 0.25);
-      material.color.setRGB(0.78 + flash * 0.2, 0.84 + flash * 0.14, 0.9 + flash * 0.08);
+      mesh.visible = rain > 0.04;
+      material.opacity = Math.min(0.9, 0.28 + rain * 0.58 + flash * 0.2);
+      material.color.setRGB(0.72 + flash * 0.22, 0.8 + flash * 0.14, 0.88 + flash * 0.08);
       if (!mesh.visible) return;
 
       const position = geometry.getAttribute("position") as BufferAttribute;
       const array = position.array as Float32Array;
       const windSample = wind.sample(camera.position, drop);
-      const fall = 38 + rain * 22;
-      const slantX = windSample.x * (14 + rain * 16);
-      const slantZ = windSample.z * (14 + rain * 16);
-      const length = 0.55 + rain * 0.85;
+      const fall = 46 + rain * 28;
+      const slantX = windSample.x * (18 + rain * 20);
+      const slantZ = windSample.z * (18 + rain * 20);
+      const length = 0.85 + rain * 1.15;
       const origin = camera.position;
 
       for (let i = 0; i < count; i += 1) {

@@ -54,9 +54,9 @@ export function createLanternRig(): LanternRig {
   group.name = "weather-lanterns";
   group.visible = false;
 
-  const bodyGeo = new CylinderGeometry(0.28, 0.34, 0.72, 6);
+  const bodyGeo = new CylinderGeometry(0.62, 0.74, 1.35, 6);
   facetGeometry(bodyGeo);
-  const capGeo = new SphereGeometry(0.16, 6, 4);
+  const capGeo = new SphereGeometry(0.32, 6, 4);
   facetGeometry(capGeo);
   const bodyMat = new MeshStandardMaterial({
     color: 0x6a3a22,
@@ -83,7 +83,7 @@ export function createLanternRig(): LanternRig {
     const lantern = new Group();
     const body = new Mesh(bodyGeo, glowMat);
     const cap = new Mesh(capGeo, bodyMat);
-    cap.position.y = 0.42;
+    cap.position.y = 0.78;
     lantern.add(body, cap);
     lantern.position.set(spot.x, spot.lift, spot.z);
     lantern.userData.lift = spot.lift;
@@ -93,7 +93,7 @@ export function createLanternRig(): LanternRig {
   const applyLights = () => {
     const want = LIGHT_COUNTS[quality];
     while (lights.length < want) {
-      const light = new PointLight(0xffb15a, 0, 78, 1.6);
+      const light = new PointLight(0xffb15a, 0, 240, 1.15);
       group.add(light);
       lights.push(light);
     }
@@ -123,14 +123,14 @@ export function createLanternRig(): LanternRig {
     setGlow: (lamps, flash) => {
       const glow = Math.max(0, lamps);
       group.visible = glow > 0.02;
-      glowMat.emissiveIntensity = glow * 1.8 + flash * 0.4;
+      glowMat.emissiveIntensity = glow * 3.4 + flash * 0.4;
       glowMat.color.setRGB(1, 0.76 + flash * 0.1, 0.42);
       lights.forEach((light, index) => {
         if (index >= LIGHT_COUNTS[quality]) {
           light.intensity = 0;
           return;
         }
-        light.intensity = glow * (quality === "lite" ? 18 : 28) + flash * 40;
+        light.intensity = glow * (quality === "lite" ? 42 : 68) + flash * 40;
       });
     },
     dispose: () => {

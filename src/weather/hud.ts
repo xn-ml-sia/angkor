@@ -24,8 +24,8 @@ export function mountWeatherHud(
   `;
 
   const telemetry = host.querySelector<HTMLElement>(".hud-telemetry");
-  const quality = telemetry?.querySelector(".hud-quality");
-  if (telemetry && quality) telemetry.insertBefore(panel, quality);
+  const timeOfDay = telemetry?.querySelector('[aria-label="Time of Day"]');
+  if (timeOfDay) timeOfDay.after(panel);
   else if (telemetry) telemetry.appendChild(panel);
   else host.appendChild(panel);
 
@@ -44,7 +44,9 @@ export function mountWeatherHud(
 
   const setWeather = (id: WeatherId) => {
     panel.querySelectorAll<HTMLButtonElement>("[data-weather]").forEach((button) => {
-      button.classList.toggle("is-active", button.dataset.weather === id);
+      const active = button.dataset.weather === id;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
     });
   };
 

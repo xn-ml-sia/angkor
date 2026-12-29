@@ -47,6 +47,7 @@ export interface WeatherSystem {
   setQuality: (tier: QualityTier) => void;
   setHeights: (groundY: number, waterY: number) => void;
   setEnabled: (enabled: boolean) => void;
+  noteAimedLights: () => void;
   strikeNow: () => void;
   update: (dt: number, time: number, preset: TimeOfDayPreset) => void;
   applyAtmosphere: (preset: TimeOfDayPreset) => void;
@@ -65,7 +66,9 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
   let mood = copyMood(CLEAR_MOOD);
   let enabled = true;
   let groundY = 0;
+  let backlightBase = host.lights.courtyardBacklight.intensity;
   const sanctuary = new Vector3();
+  const rainForWeather = () => (weather === "monsoon" ? mood.rain : 0);
 
   const applySkyAndWater = (preset: TimeOfDayPreset) => {
     if (!enabled || moodIsClear(mood)) {
@@ -129,15 +132,34 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
       flash * 0.7;
     host.lights.fill.intensity =
       preset.fillIntensity * mix(1, storm.fillScale, stormT) * mix(1, night.fillScale, nightT);
+    host.lights.courtyardBacklight.intensity =
+      backlightBase * mix(1, 0.52, stormT) * mix(1, 0.08, nightT) + flash * 0.8;
+    host.lights.hemisphere.groundColor.set(preset.hemisphereGround);
     if (nightT > 0.01) {
-      host.lights.hemisphere.color.setRGB(0.28, 0.34, 0.58);
-      host.lights.ambient.color.setRGB(0.22, 0.24, 0.4);
-      host.lights.fill.color.setRGB(0.32, 0.38, 0.62);
+      host.lights.sun.color.setRGB(
+        mix(((preset.sunColor >> 16) & 255) / 255, 0.62, nightT),
+        mix(((preset.sunColor >> 8) & 255) / 255, 0.72, nightT),
+        mix((preset.sunColor & 255) / 255, 0.95, nightT),
+      );
+      host.lights.hemisphere.color.setRGB(0.18, 0.24, 0.46);
+      host.lights.hemisphere.groundColor.setRGB(
+        mix(((preset.hemisphereGround >> 16) & 255) / 255, 0.07, nightT),
+        mix(((preset.hemisphereGround >> 8) & 255) / 255, 0.09, nightT),
+        mix((preset.hemisphereGround & 255) / 255, 0.16, nightT),
+      );
+      host.lights.ambient.color.setRGB(0.12, 0.16, 0.3);
+      host.lights.fill.color.setRGB(0.22, 0.3, 0.52);
+      host.lights.courtyardBacklight.color.setRGB(0.45, 0.52, 0.78);
     } else if (stormT > 0.01) {
-      host.lights.hemisphere.color.setRGB(0.42, 0.48, 0.56);
-      host.lights.ambient.color.setRGB(0.38, 0.42, 0.48);
+      host.lights.sun.color.set(preset.sunColor);
+      host.lights.hemisphere.color.setRGB(0.34, 0.4, 0.48);
+      host.lights.ambient.color.setRGB(0.3, 0.34, 0.4);
+      host.lights.fill.color.set(preset.fillColor);
+      host.lights.courtyardBacklight.color.set(0xffd7a1);
+    } else {
+      host.lights.sun.color.set(preset.sunColor);
+      host.lights.courtyardBacklight.color.set(0xffd7a1);
     }
-    host.lights.sun.color.set(preset.sunColor);
 
     host.sky.setTimeOfDay(
       {
@@ -148,10 +170,11 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
       },
       host.lights.sun.position.clone().sub(host.lights.sun.target.position).normalize(),
     );
-    host.sky.setWeatherMood(stormT, nightT, mood.rain, flash);
+    const rainAmount = rainForWeather();
+    host.sky.setWeatherMood(stormT, nightT, rainAmount, flash);
     host.water.setAtmosphere(rgbToHex(waterRgb), rgbToHex(horizon));
-    host.water.setWeather(mood.rain, stormT, nightT);
-    host.ripples.setRain(mood.rain);
+    host.water.setWeather(rainAmount, stormT, nightT);
+    host.ripples.setRain(rainAmount);
     lanterns.setGlow(mood.lamps, flash);
     stars.setNight(nightT, stormT);
     host.wind.setWeatherBoost(mix(1, mix(storm.wind, night.wind, nightT), Math.max(stormT, nightT)));
@@ -186,7 +209,11 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
         host.water.setWeather(0, 0, 0);
         host.ripples.setRain(0);
         host.wind.setWeatherBoost(1);
+        host.lights.courtyardBacklight.color.set(0xffd7a1);
       }
+    },
+    noteAimedLights: () => {
+      backlightBase = host.lights.courtyardBacklight.intensity;
     },
     strikeNow: () => {
       sanctuary.copy(host.lights.sun.target.position);
@@ -197,8 +224,8 @@ export function createWeatherSystem(host: WeatherHost): WeatherSystem {
       if (!enabled) return;
       mood = blendMood(mood, WEATHER_TARGETS[weather], dt);
       sanctuary.copy(host.lights.sun.target.position);
-      mood.flash = lightning.update(dt, mood.storm, sanctuary.setY(groundY));
-      rain.update(dt, host.camera, host.wind, mood.rain, mood.flash);
+      mood.flash = lightning.update(dt, weather === "monsoon" ? mood.storm : 0, sanctuary.setY(groundY));
+      rain.update(dt, host.camera, host.wind, rainForWeather(), mood.flash);
       stars.follow();
       void time;
       void preset;
