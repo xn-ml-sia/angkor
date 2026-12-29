@@ -2,6 +2,7 @@ import { Group, Mesh, type Object3D } from "three";
 import type { LandDisc, MoodDials, PieceSpot, WarmIsland, WarmLook, WarmPiece } from "../contract";
 import { facetedBox, facetedCone, facetedCylinder, facetedIcosahedron } from "./geom";
 import { hash2, mix, wrapAngle } from "./math";
+import { nagaPathClear } from "./naga";
 import type { LifeBudget } from "./quality";
 
 const COATS = [0xc45a3a, 0x2f6e62, 0xd4a03a, 0x3d5a86, 0xc46a82, 0x6f8a42];
@@ -33,9 +34,9 @@ interface Boat {
 }
 
 interface Bird {
-  mesh: Mesh;
-  wingL: Mesh;
-  wingR: Mesh;
+  mesh: Group;
+  wingL: Group;
+  wingR: Group;
   radius: number;
   height: number;
   speed: number;
@@ -101,15 +102,33 @@ function makeBoat(look: WarmLook): Group {
   return group;
 }
 
-function makeBird(look: WarmLook): { mesh: Mesh; wingL: Mesh; wingR: Mesh } {
-  const body = mesh(facetedCone(0.11, 0.38, 4), look.material("cloth", 0x2c2a28));
+function makeBird(look: WarmLook): { mesh: Group; wingL: Group; wingR: Group } {
+  const bird = new Group();
+  const body = mesh(facetedCone(0.038, 0.15, 4), look.material("cloth", 0x3d3832));
   body.rotation.x = Math.PI * 0.5;
-  const wingL = mesh(facetedBox(0.55, 0.035, 0.16), look.material("cloth", 0x4a4640));
-  wingL.position.set(-0.28, 0.04, 0);
-  const wingR = mesh(facetedBox(0.55, 0.035, 0.16), look.material("cloth", 0x4a4640));
-  wingR.position.set(0.28, 0.04, 0);
-  body.add(wingL, wingR);
-  return { mesh: body, wingL, wingR };
+  const head = mesh(facetedIcosahedron(0.026, 0), look.material("cloth", 0x2a2622));
+  head.position.set(0, 0.012, 0.085);
+  const beak = mesh(facetedCone(0.01, 0.04, 4), look.material("cloth", 0xc4a05a));
+  beak.rotation.x = Math.PI * 0.5;
+  beak.position.set(0, 0.008, 0.12);
+  const tail = mesh(facetedBox(0.028, 0.01, 0.06), look.material("cloth", 0x4a433c));
+  tail.position.set(0, 0.004, -0.095);
+
+  const wingMat = look.material("cloth", 0x4f4840);
+  const wingL = new Group();
+  wingL.position.set(-0.02, 0.012, 0.01);
+  const left = mesh(facetedBox(0.15, 0.01, 0.05), wingMat);
+  left.position.set(-0.075, 0, 0);
+  wingL.add(left);
+
+  const wingR = new Group();
+  wingR.position.set(0.02, 0.012, 0.01);
+  const right = mesh(facetedBox(0.15, 0.01, 0.05), wingMat);
+  right.position.set(0.075, 0, 0);
+  wingR.add(right);
+
+  bird.add(body, head, beak, tail, wingL, wingR);
+  return { mesh: bird, wingL, wingR };
 }
 
 function makeLotus(look: WarmLook): Group {
@@ -222,9 +241,9 @@ export function addIslandLife(
         mesh: bird.mesh,
         wingL: bird.wingL,
         wingR: bird.wingR,
-        radius: 7 + (i % 5) * 1.3,
-        height: 4.2 + (i % 4) * 0.55,
-        speed: 0.35 + (i % 3) * 0.08,
+        radius: 8.2 + (i % 5) * 1.15,
+        height: 5.1 + (i % 4) * 0.42,
+        speed: 0.32 + (i % 3) * 0.07,
         phase: i * 0.7,
       });
     }
@@ -313,9 +332,9 @@ export function updateAmbient(
     const y = bird.height + Math.sin(angle * 2.1) * 0.45 - mood.storm * 0.8;
     bird.mesh.position.set(x, y, z);
     bird.mesh.rotation.y = angle + Math.PI * 0.5;
-    const flap = Math.sin(time * 10 + bird.phase) * 0.55;
-    bird.wingL.rotation.z = flap;
-    bird.wingR.rotation.z = -flap;
+    const flap = Math.sin(time * 11 + bird.phase) * 0.62;
+    bird.wingL.rotation.z = 0.18 + flap;
+    bird.wingR.rotation.z = -0.18 - flap;
   }
 
   for (const lotus of life.lotus) {
@@ -358,23 +377,32 @@ export function disposeAmbient(life: AmbientLife): void {
 
 export function openWater(
   life: AmbientLife,
-  fallbackX = 0,
-  fallbackZ = 8,
+  fallbackX = 12.4,
+  fallbackZ = 3.2,
 ): { x: number; z: number; yaw: number } {
   const discs = discsOf(life);
-  if (discs.length === 0) return { x: fallbackX, z: fallbackZ, yaw: 0.15 };
-  let best = { x: fallbackX, z: fallbackZ, yaw: 0.15, score: -1 };
-  for (let i = 0; i < 24; i += 1) {
-    const a = (i / 24) * Math.PI * 2;
-    const x = 7.2 + Math.cos(a) * 3.4;
-    const z = 7.4 + Math.sin(a) * 3.2;
-    let nearest = 99;
-    for (const disc of discs) {
-      nearest = Math.min(nearest, Math.hypot(x - disc.x, z - disc.z) - disc.radius);
-    }
-    const score = nearest + Math.max(0, z) * 0.08;
-    if (score > best.score) {
-      best = { x, z, yaw: Math.atan2(-x, -z), score };
+  if (discs.length === 0) return { x: fallbackX, z: fallbackZ, yaw: 0.35 };
+  const cx = discs.reduce((sum, disc) => sum + disc.x, 0) / discs.length;
+  const cz = discs.reduce((sum, disc) => sum + disc.z, 0) / discs.length;
+  let best = { x: fallbackX, z: fallbackZ, yaw: 0.35, score: -1 };
+  for (let ring = 0; ring < 5; ring += 1) {
+    const radius = 13.2 + ring * 1.15;
+    for (let i = 0; i < 28; i += 1) {
+      const a = (i / 28) * Math.PI * 2;
+      const x = cx + Math.cos(a) * radius;
+      const z = cz + Math.sin(a) * radius;
+      const outward = Math.atan2(x - cx, z - cz);
+      const tangent = outward + Math.PI * 0.5;
+      for (const yaw of [outward, tangent, tangent + Math.PI]) {
+        if (!nagaPathClear(x, z, yaw, discs)) continue;
+        let nearest = 99;
+        for (const disc of discs) {
+          nearest = Math.min(nearest, Math.hypot(x - disc.x, z - disc.z) - disc.radius);
+        }
+        const view = x * 0.12 + z * 0.08;
+        const score = nearest + view;
+        if (score > best.score) best = { x, z, yaw, score };
+      }
     }
   }
   return { x: best.x, z: best.z, yaw: best.yaw };

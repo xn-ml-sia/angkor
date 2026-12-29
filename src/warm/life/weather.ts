@@ -15,6 +15,7 @@ import type { LifeBudget } from "./quality";
 export interface WeatherFx {
   group: Group;
   rain: InstancedMesh;
+  rainMat: Material;
   rainCap: number;
   bolts: Group;
   dummy: Object3D;
@@ -27,20 +28,30 @@ const DIR = new Vector3();
 const TURN = new Quaternion();
 
 function boltMesh(material: Material): Mesh {
-  const item = new Mesh(facetedBox(0.16, 1, 0.16), material);
+  const item = new Mesh(facetedBox(0.1, 1, 0.1), material);
   item.castShadow = false;
   return item;
+}
+
+function rainMaterial(look: WarmLook): Material {
+  const rainMat = look.material("cloth", 0xc5d8e4).clone();
+  rainMat.transparent = true;
+  rainMat.opacity = 0.28;
+  rainMat.depthWrite = false;
+  return rainMat;
 }
 
 export function createWeather(look: WarmLook, budget: LifeBudget): WeatherFx {
   const group = new Group();
   group.name = "warm-weather";
-  const rainMat = look.material("glow", 0xe8f4ff);
-  const rain = new InstancedMesh(facetedBox(0.07, 1.15, 0.07), rainMat, budget.rain);
+  const rainMat = rainMaterial(look);
+  const rain = new InstancedMesh(facetedBox(0.012, 0.58, 0.012), rainMat, budget.rain);
   rain.name = "warm-rain";
   rain.frustumCulled = false;
   rain.count = 0;
   rain.visible = false;
+  rain.castShadow = false;
+  rain.receiveShadow = false;
   group.add(rain);
 
   const bolts = new Group();
@@ -58,6 +69,7 @@ export function createWeather(look: WarmLook, budget: LifeBudget): WeatherFx {
   return {
     group,
     rain,
+    rainMat,
     rainCap: budget.rain,
     bolts,
     dummy: new Object3D(),
@@ -80,7 +92,7 @@ function rebuildBolt(bolt: Group, seed: number, x: number, z: number): void {
     const dz = nz - pz;
     const len = Math.hypot(dx, dy, dz) || 1;
     child.position.set((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5);
-    child.scale.set(1.15, len, 1.15);
+    child.scale.set(1.05, len, 1.05);
     DIR.set(dx / len, dy / len, dz / len);
     TURN.setFromUnitVectors(UP, DIR);
     child.quaternion.copy(TURN);
@@ -103,15 +115,18 @@ export function updateWeather(
   fx.rain.count = count;
   fx.rain.visible = count > 0;
   const wind = 1.4 + mood.storm * 3.2;
+  const cam = look.camera.position;
   for (let i = 0; i < count; i += 1) {
     const span = 34;
-    const x = (hash2(i, 1) - 0.5) * span + Math.sin(time * 0.7 + i) * 0.15 * wind;
+    const x = (hash2(i, 1) - 0.5) * span + Math.sin(time * 0.7 + i) * 0.12 * wind;
     const z = (hash2(i, 2) - 0.5) * span;
-    const fall = (hash2(i, 3) * 13 + time * (10 + mood.storm * 7)) % 13;
+    const fall = (hash2(i, 3) * 13 + time * (11 + mood.storm * 6)) % 13;
     const y = 12.2 - fall;
-    fx.dummy.position.set(x, y, z);
-    fx.dummy.rotation.set(0.18 + mood.storm * 0.25, 0, 0.08);
-    fx.dummy.scale.set(1, 1 + mood.storm * 0.45, 1);
+    const dist = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
+    const near = dist < 3.2 ? 0.001 : dist < 8 ? (dist - 3.2) / 4.8 : 1;
+    fx.dummy.position.set(x, dist < 3.2 ? -40 : y, z);
+    fx.dummy.rotation.set(0.16 + mood.storm * 0.22, 0, 0.06);
+    fx.dummy.scale.set(near, (0.85 + mood.storm * 0.28) * near, near);
     fx.dummy.updateMatrix();
     fx.rain.setMatrixAt(i, fx.dummy.matrix);
   }
@@ -159,6 +174,7 @@ export function clearWeather(fx: WeatherFx): void {
 
 export function disposeWeather(fx: WeatherFx): void {
   fx.rain.geometry.dispose();
+  fx.rainMat.dispose();
   fx.bolts.traverse((object) => {
     const item = object as Mesh;
     if (item.isMesh) item.geometry.dispose();

@@ -56,7 +56,7 @@ export function createWarmLife(look: WarmLook, sound: WarmSound): WarmLife {
     mood.trigger(event);
     if (event === "naga") {
       const water = openWater(ambient);
-      startNaga(naga, water.x, water.z, water.yaw);
+      startNaga(naga, water.x, water.z, water.yaw, discsOf(ambient));
       look.ripple(water.x, water.z, 0.7);
       sound("naga");
     } else if (event === "storm") {

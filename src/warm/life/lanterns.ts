@@ -3,6 +3,8 @@ import type { LandDisc, PieceSpot, WarmLook } from "../contract";
 import { facetedBox, facetedCylinder } from "./geom";
 import { hash2, mix, smooth } from "./math";
 
+const GOLDEN = 2.399963229728653;
+
 export interface Lantern {
   group: Group;
   x: number;
@@ -12,6 +14,7 @@ export interface Lantern {
   seed: number;
   age: number;
   life: number;
+  mode: "rise" | "float";
 }
 
 export interface LanternField {
@@ -22,13 +25,13 @@ export interface LanternField {
 
 function makeLantern(look: WarmLook): Group {
   const group = new Group();
-  const paper = new Mesh(facetedCylinder(0.22, 0.18, 0.38, 6), look.material("glow", 0xffb15a));
+  const paper = new Mesh(facetedCylinder(0.16, 0.13, 0.28, 6), look.material("glow", 0xffb15a));
   paper.castShadow = false;
-  const cap = new Mesh(facetedBox(0.26, 0.05, 0.26), look.material("wood", 0x6a4328));
-  cap.position.y = 0.21;
-  const base = new Mesh(facetedBox(0.24, 0.04, 0.24), look.material("wood", 0x5a3820));
-  base.position.y = -0.2;
-  const flame = new Mesh(facetedCylinder(0.04, 0.05, 0.08, 5), look.material("glow", 0xffe0a0));
+  const cap = new Mesh(facetedBox(0.18, 0.04, 0.18), look.material("wood", 0x6a4328));
+  cap.position.y = 0.16;
+  const base = new Mesh(facetedBox(0.17, 0.03, 0.17), look.material("wood", 0x5a3820));
+  base.position.y = -0.15;
+  const flame = new Mesh(facetedCylinder(0.03, 0.04, 0.06, 5), look.material("glow", 0xffe0a0));
   flame.position.y = -0.02;
   group.add(paper, cap, base, flame);
   return group;
@@ -41,6 +44,43 @@ export function createLanternField(look: WarmLook, cap: number): LanternField {
   return { group, items: [], cap };
 }
 
+function spawnPoint(
+  i: number,
+  discs: LandDisc[],
+): { x: number; y: number; z: number; mode: "rise" | "float" } {
+  if (discs.length === 0) {
+    const a = i * GOLDEN;
+    const r = 2.4 + (i % 5) * 1.1;
+    return {
+      x: Math.cos(a) * r,
+      y: i % 2 === 0 ? 0.2 : 0.55,
+      z: Math.sin(a) * r,
+      mode: i % 2 === 0 ? "float" : "rise",
+    };
+  }
+
+  const disc = discs[i % discs.length];
+  const local = Math.floor(i / discs.length);
+  const a = local * GOLDEN + hash2(i, 5) * 0.35;
+  if (i % 3 === 0) {
+    const r = (disc?.radius ?? 4) + 1.15 + hash2(i, 6) * 2.6;
+    return {
+      x: (disc?.x ?? 0) + Math.cos(a) * r,
+      y: 0.18,
+      z: (disc?.z ?? 0) + Math.sin(a) * r,
+      mode: "float",
+    };
+  }
+
+  const r = (disc?.radius ?? 4) * (0.42 + hash2(i, 7) * 0.48);
+  return {
+    x: (disc?.x ?? 0) + Math.cos(a) * r,
+    y: 0.58,
+    z: (disc?.z ?? 0) + Math.sin(a) * r,
+    mode: "rise",
+  };
+}
+
 export function releaseLanterns(
   field: LanternField,
   look: WarmLook,
@@ -48,42 +88,25 @@ export function releaseLanterns(
   spots: PieceSpot[],
   count: number,
 ): void {
+  void spots;
   const want = Math.min(field.cap, field.items.length + count);
   let i = field.items.length;
   while (field.items.length < want) {
-    const seed = hash2(i + 1, discs.length + spots.length + 4);
-    let x = (seed - 0.5) * 8;
-    let z = (hash2(i, 8) - 0.5) * 8;
-    let y = 0.6;
-    if (spots.length > 0) {
-      const spot = spots[i % spots.length];
-      if (spot) {
-        x = spot.x + (hash2(i, 2) - 0.5) * 1.4;
-        z = spot.z + (hash2(i, 3) - 0.5) * 1.4;
-        y = spot.y + 0.35;
-      }
-    } else if (discs.length > 0) {
-      const disc = discs[i % discs.length];
-      if (disc) {
-        const a = hash2(i, 5) * Math.PI * 2;
-        const r = disc.radius * (0.25 + hash2(i, 6) * 0.5);
-        x = disc.x + Math.cos(a) * r;
-        z = disc.z + Math.sin(a) * r;
-        y = 0.7;
-      }
-    }
+    const seed = hash2(i + 1, discs.length + 4);
+    const spawn = spawnPoint(i, discs);
     const group = makeLantern(look);
-    group.position.set(x, y, z);
+    group.position.set(spawn.x, spawn.y, spawn.z);
     field.group.add(group);
     field.items.push({
       group,
-      x,
-      y,
-      z,
-      vy: 0.42 + hash2(i, 9) * 0.28,
+      x: spawn.x,
+      y: spawn.y,
+      z: spawn.z,
+      vy: spawn.mode === "float" ? 0.04 : 0.38 + hash2(i, 9) * 0.22,
       seed,
-      age: -hash2(i, 11) * 0.8,
+      age: -hash2(i, 11) * 0.7,
       life: 22 + hash2(i, 12) * 8,
+      mode: spawn.mode,
     });
     i += 1;
   }
@@ -99,13 +122,18 @@ export function updateLanterns(field: LanternField, look: WarmLook, time: number
       continue;
     }
     lantern.group.visible = true;
-    const rise = lantern.age < 1.2 ? lantern.age * lantern.age * 0.35 : lantern.age * lantern.vy * 0.55;
     const water = look.waterHeight(lantern.x, lantern.z);
-    lantern.group.position.set(
-      lantern.x + Math.sin(time * 0.55 + lantern.seed * 12) * 0.35,
-      Math.max(water + 0.45, lantern.y + rise),
-      lantern.z + Math.cos(time * 0.42 + lantern.seed * 9) * 0.28,
-    );
+    const driftX = Math.sin(time * 0.55 + lantern.seed * 12) * (lantern.mode === "float" ? 0.55 : 0.32);
+    const driftZ = Math.cos(time * 0.42 + lantern.seed * 9) * (lantern.mode === "float" ? 0.48 : 0.26);
+    let y: number;
+    if (lantern.mode === "float") {
+      y = water + 0.16 + Math.sin(time * 1.4 + lantern.seed * 8) * 0.04;
+    } else {
+      const rise =
+        lantern.age < 1.2 ? lantern.age * lantern.age * 0.42 : lantern.age * lantern.vy * 0.5;
+      y = Math.max(water + 0.5, lantern.y + rise);
+    }
+    lantern.group.position.set(lantern.x + driftX, y, lantern.z + driftZ);
     lantern.group.rotation.y = lantern.seed * 6 + time * 0.2;
     lantern.group.rotation.z = Math.sin(time * 1.1 + lantern.seed * 8) * 0.08;
     const fadeIn = smooth(lantern.age / 0.6);

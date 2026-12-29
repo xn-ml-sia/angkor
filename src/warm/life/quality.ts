@@ -24,7 +24,7 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
       maxLotus: 12,
       rain: 160,
       lanterns: 12,
-      nagaSegments: 10,
+      nagaSegments: 14,
       lightningBolts: 1,
     };
   }
@@ -38,7 +38,7 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
       maxLotus: 22,
       rain: 420,
       lanterns: 22,
-      nagaSegments: 13,
+      nagaSegments: 18,
       lightningBolts: 2,
     };
   }
@@ -51,7 +51,7 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
     maxLotus: 32,
     rain: 780,
     lanterns: 36,
-    nagaSegments: 16,
+    nagaSegments: 22,
     lightningBolts: 3,
   };
 }
