@@ -22,7 +22,8 @@ import type { WatHost, WatModule, WatQuality } from "../host";
  * Horizontal anchors come from baked OSM landmarks already in the repo:
  * western causeway (697.3075, 2.6864), west gate (563.2794, 2.4568),
  * cruciform terrace centroid (163.8675, -3.6338), outer gallery west edge x≈134.83.
- * People stay about 1.7 m tall. No historical dress or ritual is claimed.
+ * People stay about 1.7 m tall. Clothing is contemporary visitor colour plus a
+ * few saffron robes; no historical dress claim is made.
  */
 
 const CAUSEWAY_Z = 2.6864;
@@ -39,16 +40,48 @@ const COUNTS: Record<WatQuality, number> = {
   high: 28,
 };
 
-const SKIN = 0xc9956c;
-const PANTS = 0x3a3f4a;
+const SHIRTS = [0xc45c3e, 0xd4a054, 0x2f7468, 0x3d5a86, 0xc97b63, 0x8a9a4c, 0xe8d3a2, 0xb85a3a];
+const PANTS = [0x3a3f4a, 0x4a4036, 0x2f3d4a, 0x5a4638];
+const SKIN = [0xc9956c, 0xb7845c, 0xd4a57a, 0xa56b48];
 const HAIR = 0x2a2420;
+const SAFFRON = 0xe39a2d;
+const SAFFRON_DEEP = 0xc47a22;
+const MIN_GAP_M = 1.35;
+const STORM_GAP_M = 1.7;
+const OPEN_CAUSEWAY_X = 590;
+const INNER_Z = (WEST_GATE_Z + TERRACE_Z) * 0.5;
 
 interface PathPoint {
   x: number;
   z: number;
 }
 
+interface Batch {
+  mesh: InstancedMesh;
+  geometry: BufferGeometry;
+}
+
 interface Walker {
+  batch: number;
+  slot: number;
+  group: number;
+  path: PathPoint[];
+  lengths: number[];
+  total: number;
+  along: number;
+  side: number;
+  speed: number;
+  shelter: PathPoint;
+  fromCauseway: boolean;
+  x: number;
+  z: number;
+  yaw: number;
+  sheltering: boolean;
+  phase: number;
+  scale: number;
+}
+
+interface Crowd {
   path: PathPoint[];
   lengths: number[];
   total: number;
@@ -56,14 +89,6 @@ interface Walker {
   dir: 1 | -1;
   wait: number;
   speed: number;
-  lane: number;
-  shelter: PathPoint;
-  x: number;
-  z: number;
-  yaw: number;
-  sheltering: boolean;
-  phase: number;
-  scale: number;
 }
 
 function countFor(quality: WatQuality): number {
@@ -94,17 +119,7 @@ function place(geometry: BufferGeometry, x: number, y: number, z: number): Buffe
   return geometry;
 }
 
-function personGeometry(): BufferGeometry {
-  const parts: BufferGeometry[] = [
-    place(paint(new BoxGeometry(0.16, 0.72, 0.18), PANTS), -0.1, 0.36, 0),
-    place(paint(new BoxGeometry(0.16, 0.72, 0.18), PANTS), 0.1, 0.36, 0),
-    place(paint(new BoxGeometry(0.42, 0.58, 0.24), 0xc45c3e), 0, 1.01, 0),
-    place(paint(new BoxGeometry(0.12, 0.5, 0.12), SKIN), -0.28, 0.98, 0),
-    place(paint(new BoxGeometry(0.12, 0.5, 0.12), SKIN), 0.28, 0.98, 0),
-    place(paint(new CylinderGeometry(0.07, 0.08, 0.1, 5), SKIN), 0, 1.35, 0),
-    place(paint(new DodecahedronGeometry(0.145, 0), SKIN), 0, 1.52, 0),
-    place(paint(new DodecahedronGeometry(0.15, 0), HAIR), 0, 1.58, -0.01),
-  ];
+function finishFigure(parts: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
   if (!merged) {
@@ -119,6 +134,30 @@ function personGeometry(): BufferGeometry {
     merged.translate(0, -Math.min(0, box.min.y) * scaleY, 0);
   }
   return merged;
+}
+
+function visitorGeometry(shirt: number, pants: number, skin: number): BufferGeometry {
+  return finishFigure([
+    place(paint(new BoxGeometry(0.16, 0.72, 0.18), pants), -0.1, 0.36, 0),
+    place(paint(new BoxGeometry(0.16, 0.72, 0.18), pants), 0.1, 0.36, 0),
+    place(paint(new BoxGeometry(0.42, 0.58, 0.24), shirt), 0, 1.01, 0),
+    place(paint(new BoxGeometry(0.12, 0.5, 0.12), skin), -0.28, 0.98, 0),
+    place(paint(new BoxGeometry(0.12, 0.5, 0.12), skin), 0.28, 0.98, 0),
+    place(paint(new CylinderGeometry(0.07, 0.08, 0.1, 5), skin), 0, 1.35, 0),
+    place(paint(new DodecahedronGeometry(0.145, 0), skin), 0, 1.52, 0),
+    place(paint(new DodecahedronGeometry(0.15, 0), HAIR), 0, 1.58, -0.01),
+  ]);
+}
+
+function monkGeometry(): BufferGeometry {
+  return finishFigure([
+    place(paint(new CylinderGeometry(0.2, 0.26, 0.92, 6), SAFFRON), 0, 0.46, 0),
+    place(paint(new BoxGeometry(0.46, 0.5, 0.26), SAFFRON_DEEP), 0, 1.05, 0),
+    place(paint(new BoxGeometry(0.12, 0.46, 0.12), SKIN[0] ?? 0xc9956c), -0.28, 0.98, 0),
+    place(paint(new BoxGeometry(0.12, 0.46, 0.12), SKIN[0] ?? 0xc9956c), 0.28, 0.98, 0),
+    place(paint(new CylinderGeometry(0.07, 0.08, 0.1, 5), SKIN[0] ?? 0xc9956c), 0, 1.35, 0),
+    place(paint(new DodecahedronGeometry(0.145, 0), SKIN[0] ?? 0xc9956c), 0, 1.52, 0),
+  ]);
 }
 
 function polylineLengths(path: PathPoint[]): { lengths: number[]; total: number } {
@@ -191,21 +230,18 @@ function dryPoint(host: WatHost, x: number, z: number): PathPoint {
       if (!host.isWater(nx, nz)) return { x: nx, z: nz };
     }
   }
-  return { x: 697.3075, z: CAUSEWAY_Z };
+  return { x: WEST_GATE_X - 8, z: WEST_GATE_Z };
 }
 
 function storming(host: WatHost): boolean {
   return host.mood.storm > 0.35 || host.mood.rain > 0.55 || host.targetMood.storm > 0.55;
 }
 
-function routeFor(index: number, count: number, lane: number): PathPoint[] {
-  if (index < Math.ceil(count * 0.62)) return causewayPath(lane);
-  return forecourtPath(index % 2 === 0 ? 1 : -1);
+function onOpenCauseway(x: number, z: number): boolean {
+  return x > OPEN_CAUSEWAY_X && Math.abs(z - CAUSEWAY_Z) < 9;
 }
 
-export function createPeople(host: WatHost): WatModule {
-  const count = countFor(host.quality);
-  const geometry = personGeometry();
+function makeBatch(geometry: BufferGeometry, count: number, name: string): Batch {
   const material = new MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
@@ -213,57 +249,137 @@ export function createPeople(host: WatHost): WatModule {
     metalness: 0.02,
     flatShading: true,
   });
-  const mesh = new InstancedMesh(geometry, material, count);
-  mesh.name = "warmwat-people-instances";
+  const mesh = new InstancedMesh(geometry, material, Math.max(1, count));
+  mesh.name = name;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.count = count;
+  return { mesh, geometry };
+}
+
+export function createPeople(host: WatHost): WatModule {
+  const count = countFor(host.quality);
+  const monkCount = Math.max(2, Math.round(count * 0.18));
+  const shirtCount = SHIRTS.length;
+  const visitorSlots = Array.from({ length: shirtCount }, () => 0);
+  const looks: Array<{ batch: number; monk: boolean }> = [];
+  let monksPlaced = 0;
+  let visitorsPlaced = 0;
+
+  for (let i = 0; i < count; i += 1) {
+    const monk = monksPlaced < monkCount && (i % 5 === 2 || i >= count - (monkCount - monksPlaced));
+    if (monk) {
+      looks.push({ batch: shirtCount, monk: true });
+      monksPlaced += 1;
+    } else {
+      const batch = visitorsPlaced % shirtCount;
+      visitorSlots[batch] = (visitorSlots[batch] ?? 0) + 1;
+      looks.push({ batch, monk: false });
+      visitorsPlaced += 1;
+    }
+  }
+
+  const batches: Batch[] = SHIRTS.map((shirt, index) =>
+    makeBatch(
+      visitorGeometry(
+        shirt,
+        PANTS[index % PANTS.length] ?? 0x3a3f4a,
+        SKIN[index % SKIN.length] ?? 0xc9956c,
+      ),
+      visitorSlots[index] ?? 0,
+      `warmwat-people-shirt-${index}`,
+    ),
+  );
+  batches.push(makeBatch(monkGeometry(), monkCount, "warmwat-people-monks"));
 
   const group = new Group();
   group.name = "warmwat-people";
-  group.add(mesh);
+  for (const batch of batches) group.add(batch.mesh);
   host.scene.add(group);
 
   const dummy = new Object3D();
-  const walkers: Walker[] = [];
-  const shelters: PathPoint[] = [
-    dryPoint(host, WEST_GATE_X + 4, WEST_GATE_Z),
-    dryPoint(host, 608, CAUSEWAY_Z),
-    dryPoint(host, TERRACE_X + 12, TERRACE_Z),
-    dryPoint(host, GALLERY_WEST_X + 22, 8),
-    dryPoint(host, GALLERY_WEST_X + 22, -8),
-  ];
+  const hideMatrix = new Matrix4().makeScale(0, 0, 0);
+  const quat = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  const nextSlot = batches.map(() => 0);
 
-  for (let i = 0; i < count; i += 1) {
-    const lane = ((i % 3) - 1) * 1.55;
-    const path = routeFor(i, count, lane);
+  const inlandShelter = (index: number): PathPoint => {
+    const col = index % 6;
+    const row = Math.floor(index / 6);
+    return dryPoint(
+      host,
+      WEST_GATE_X - 22 - col * 7.2,
+      INNER_Z + (row - 1.5) * 2.25,
+    );
+  };
+  const courtShelter = (index: number): PathPoint => {
+    const col = index % 4;
+    const row = Math.floor(index / 4);
+    return dryPoint(
+      host,
+      TERRACE_X + 14 + col * 6.2,
+      INNER_Z + (row - 1) * 2.1,
+    );
+  };
+
+  const crowds: Crowd[] = [];
+  const walkers: Walker[] = [];
+  const groupSize = 3;
+  const groupCount = Math.ceil(count / groupSize);
+
+  for (let g = 0; g < groupCount; g += 1) {
+    const onCauseway = g < Math.ceil(groupCount * 0.62);
+    const lane = ((g % 3) - 1) * 1.7;
+    const path = onCauseway ? causewayPath(lane) : forecourtPath(g % 2 === 0 ? 1 : -1);
     const { lengths, total } = polylineLengths(path);
-    const onCauseway = i < Math.ceil(count * 0.62);
     const distance = onCauseway
-      ? total * (0.52 + ((i * 13) % 40) / 100)
-      : (((i * 17) % 100) / 100) * total;
-    const pose = samplePath(path, lengths, total, distance);
-    const shelter = shelters[i % shelters.length] ?? {
-      x: WEST_GATE_X,
-      z: WEST_GATE_Z,
-    };
-    walkers.push({
+      ? total * (0.5 + ((g * 17) % 38) / 100)
+      : (((g * 19) % 100) / 100) * total;
+    crowds.push({
       path,
       lengths,
       total,
       distance,
-      dir: i % 2 === 0 ? 1 : -1,
-      wait: (i % 5) * 0.35,
-      speed: 1.05 + (i % 4) * 0.08,
-      lane,
+      dir: g % 2 === 0 ? 1 : -1,
+      wait: (g % 4) * 0.4,
+      speed: 0.95 + (g % 3) * 0.08,
+    });
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    const look = looks[i] ?? { batch: 0, monk: false };
+    const batch = batches[look.batch];
+    const slot = nextSlot[look.batch] ?? 0;
+    nextSlot[look.batch] = slot + 1;
+    const groupIndex = Math.floor(i / groupSize);
+    const crowd = crowds[groupIndex] ?? crowds[0];
+    if (!batch || !crowd) continue;
+    const member = i % groupSize;
+    const along = (member - 1) * 1.7;
+    const side = (member - 1) * 0.72;
+    const pose = samplePath(crowd.path, crowd.lengths, crowd.total, crowd.distance + along);
+    const fromCauseway = Boolean(crowd.path[0] && crowd.path[0].x > 600);
+    const shelter = fromCauseway ? inlandShelter(i) : courtShelter(i);
+    walkers.push({
+      batch: look.batch,
+      slot,
+      group: groupIndex,
+      path: crowd.path,
+      lengths: crowd.lengths,
+      total: crowd.total,
+      along,
+      side,
+      speed: crowd.speed,
       shelter,
+      fromCauseway,
       x: pose.x,
-      z: pose.z,
+      z: pose.z + side,
       yaw: pose.yaw,
       sheltering: false,
       phase: i * 0.7,
-      scale: 0.94 + (i % 5) * 0.02,
+      scale: look.monk ? 0.98 + (i % 3) * 0.03 : 0.9 + (i % 6) * 0.035,
     });
   }
 
@@ -273,109 +389,172 @@ export function createPeople(host: WatHost): WatModule {
     if (event === "clear" || event === "dawn" || event === "evening") stormHold = false;
   });
 
-  const hideMatrix = new Matrix4().makeScale(0, 0, 0);
-  const quat = new Quaternion();
-  const up = new Vector3(0, 1, 0);
-
   const writePose = (
-    index: number,
+    walker: Walker,
     x: number,
     z: number,
     yaw: number,
     bob: number,
     lean: number,
-    scale: number,
     crouch: number,
   ) => {
-    const grounded = dryPoint(host, x, z);
+    const batch = batches[walker.batch];
+    if (!batch) return;
+    let grounded = dryPoint(host, x, z);
+    if (host.groundAt(grounded.x, grounded.z) < host.groundY + 0.7) {
+      const rescueZ = grounded.x > WEST_GATE_X ? CAUSEWAY_Z : INNER_Z;
+      grounded = dryPoint(host, grounded.x, rescueZ);
+    }
     dummy.position.set(grounded.x, host.groundAt(grounded.x, grounded.z) + bob, grounded.z);
     dummy.quaternion.copy(quat.setFromAxisAngle(up, yaw));
     dummy.rotateX(lean);
-    dummy.scale.set(scale, scale * crouch, scale);
+    dummy.scale.set(walker.scale, walker.scale * crouch, walker.scale);
     dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
+    batch.mesh.setMatrixAt(walker.slot, dummy.matrix);
+  };
+
+  const separate = (gap: number, hurry: boolean) => {
+    for (let n = 0; n < 8; n += 1) {
+      for (let i = 0; i < walkers.length; i += 1) {
+        const a = walkers[i];
+        if (!a) continue;
+        for (let j = i + 1; j < walkers.length; j += 1) {
+          const b = walkers[j];
+          if (!b) continue;
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist >= gap || dist < 1e-4) continue;
+          const push = (gap - dist) * 0.5;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          a.x -= nx * push;
+          a.z -= nz * push;
+          b.x += nx * push;
+          b.z += nz * push;
+        }
+      }
+    }
+    for (const walker of walkers) {
+      const dry = dryPoint(host, walker.x, walker.z);
+      walker.x = dry.x;
+      walker.z = dry.z;
+      const stayOnCauseway = walker.fromCauseway && (!hurry || walker.x > WEST_GATE_X + 1);
+      if (stayOnCauseway) {
+        walker.z = Math.max(CAUSEWAY_Z - 3.0, Math.min(CAUSEWAY_Z + 3.0, walker.z));
+        walker.x = Math.max(WEST_GATE_X - 2, Math.min(800, walker.x));
+      } else {
+        walker.z = Math.max(INNER_Z - 4.4, Math.min(INNER_Z + 4.4, walker.z));
+        walker.x = Math.max(GALLERY_WEST_X + 16, Math.min(WEST_GATE_X + 2, walker.x));
+      }
+      const again = dryPoint(host, walker.x, walker.z);
+      walker.x = again.x;
+      walker.z = again.z;
+    }
   };
 
   return {
     update: (time, dt) => {
       const hurry = stormHold || storming(host);
+      const gap = hurry ? STORM_GAP_M : MIN_GAP_M;
+
+      if (!hurry) {
+        for (const crowd of crowds) {
+          if (crowd.wait > 0) {
+            crowd.wait -= dt;
+            continue;
+          }
+          crowd.distance += crowd.dir * crowd.speed * dt;
+          if (crowd.distance >= crowd.total - 2.2 || crowd.distance <= 2.2) {
+            crowd.distance = Math.max(2.2, Math.min(crowd.total - 2.2, crowd.distance));
+            crowd.dir = crowd.dir === 1 ? -1 : 1;
+            crowd.wait = 1.1 + (crowd.dir === 1 ? 0.3 : 0);
+          }
+        }
+      }
+
       for (let i = 0; i < walkers.length; i += 1) {
         const walker = walkers[i];
-        if (!walker) {
-          mesh.setMatrixAt(i, hideMatrix);
-          continue;
-        }
+        if (!walker) continue;
 
         if (hurry) {
-          const dx = walker.shelter.x - walker.x;
-          const dz = walker.shelter.z - walker.z;
+          let targetX = walker.shelter.x;
+          let targetZ = walker.shelter.z;
+          if (walker.fromCauseway && walker.x > WEST_GATE_X + 3) {
+            targetX = WEST_GATE_X - 2;
+            targetZ = CAUSEWAY_Z + walker.side * 0.35;
+          }
+          const dx = targetX - walker.x;
+          const dz = targetZ - walker.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 1.4) {
-            const step = Math.min(dist, (2.4 + walker.speed * 0.35) * dt);
-            const next = dryPoint(
-              host,
-              walker.x + (dx / dist) * step,
-              walker.z + (dz / dist) * step,
-            );
-            walker.x = next.x;
-            walker.z = next.z;
+          if (dist > 1.2) {
+            const pace = onOpenCauseway(walker.x, walker.z)
+              ? 11.2
+              : walker.x > WEST_GATE_X
+                ? 8.8
+                : 5.6;
+            const step = Math.min(dist, (pace + walker.speed * 0.2) * dt);
+            walker.x += (dx / dist) * step;
+            walker.z += (dz / dist) * step;
             walker.yaw = Math.atan2(dx, dz);
             walker.sheltering = false;
-            const bob = Math.abs(Math.sin(time * 11 + walker.phase)) * 0.045;
-            writePose(i, walker.x, walker.z, walker.yaw, bob, 0.14, walker.scale, 1);
           } else {
             walker.sheltering = true;
-            writePose(
-              i,
-              walker.shelter.x + Math.sin(i) * 0.35,
-              walker.shelter.z + Math.cos(i * 1.3) * 0.35,
-              walker.yaw,
-              0,
-              0.05,
-              walker.scale,
-              0.86,
-            );
+            walker.x += (targetX - walker.x) * 0.35;
+            walker.z += (targetZ - walker.z) * 0.35;
           }
           continue;
         }
 
-        if (walker.sheltering) {
-          walker.sheltering = false;
-          walker.path = routeFor(i, count, walker.lane);
-          const rebuilt = polylineLengths(walker.path);
-          walker.lengths = rebuilt.lengths;
-          walker.total = rebuilt.total;
-          walker.distance = Math.min(walker.distance, walker.total);
-        }
-
-        if (walker.wait > 0) {
-          walker.wait -= dt;
-          writePose(i, walker.x, walker.z, walker.yaw, 0, 0, walker.scale, 1);
-          continue;
-        }
-
-        walker.distance += walker.dir * walker.speed * dt;
-        if (walker.distance >= walker.total || walker.distance <= 0) {
-          walker.distance = Math.max(0, Math.min(walker.total, walker.distance));
-          walker.dir = walker.dir === 1 ? -1 : 1;
-          walker.wait = 1.2 + (i % 4) * 0.4;
-        }
-        const pose = samplePath(walker.path, walker.lengths, walker.total, walker.distance);
-        const dry = dryPoint(host, pose.x, pose.z);
-        walker.x = dry.x;
-        walker.z = dry.z;
-        walker.yaw = walker.dir === 1 ? pose.yaw : pose.yaw + Math.PI;
-        const bob = Math.abs(Math.sin(time * 8.5 + walker.phase)) * 0.035;
-        writePose(i, walker.x, walker.z, walker.yaw, bob, 0.03, walker.scale, 1);
+        walker.sheltering = false;
+        const crowd = crowds[walker.group];
+        if (!crowd) continue;
+        const pose = samplePath(
+          crowd.path,
+          crowd.lengths,
+          crowd.total,
+          crowd.distance + walker.along,
+        );
+        const side = walker.side * (crowd.dir === 1 ? 1 : -1);
+        walker.x = pose.x;
+        walker.z = pose.z + side;
+        walker.yaw = crowd.dir === 1 ? pose.yaw : pose.yaw + Math.PI;
       }
-      mesh.instanceMatrix.needsUpdate = true;
+
+      separate(gap, hurry);
+
+      for (let i = 0; i < walkers.length; i += 1) {
+        const walker = walkers[i];
+        if (!walker) continue;
+        if (hurry && walker.sheltering) {
+          writePose(walker, walker.x, walker.z, walker.yaw, 0, 0.05, 0.88);
+        } else if (hurry) {
+          const bob = Math.abs(Math.sin(time * 12 + walker.phase)) * 0.05;
+          writePose(walker, walker.x, walker.z, walker.yaw, bob, 0.16, 1);
+        } else {
+          const crowd = crowds[walker.group];
+          const moving = crowd ? crowd.wait <= 0 : true;
+          const bob = moving ? Math.abs(Math.sin(time * 8.5 + walker.phase)) * 0.035 : 0;
+          writePose(walker, walker.x, walker.z, walker.yaw, bob, moving ? 0.03 : 0, 1);
+        }
+      }
+
+      for (const batch of batches) {
+        if (batch.mesh.count === 0) {
+          batch.mesh.setMatrixAt(0, hideMatrix);
+        }
+        batch.mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     dispose: () => {
       stop();
       host.scene.remove(group);
-      geometry.dispose();
-      material.dispose();
-      mesh.dispose();
+      for (const batch of batches) {
+        batch.geometry.dispose();
+        const material = batch.mesh.material;
+        if (!Array.isArray(material)) material.dispose();
+        batch.mesh.dispose();
+      }
     },
   };
 }
