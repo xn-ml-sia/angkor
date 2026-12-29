@@ -43,6 +43,14 @@ import { mountHud, type HudHandles } from "../ui/hud";
 import { mountTempleDrawer } from "../ui/templeDrawer";
 import { mountTempleLabels, type TempleLabels } from "../ui/templeLabels";
 import { FilmDirector } from "../film/director";
+import {
+  createWeatherSystem,
+  mountWeatherHud,
+  type WeatherHudHandles,
+  type WeatherId,
+  type WeatherSystem,
+} from "../weather";
+import { moodIsClear } from "../weather/mood";
 import { mountFilmHud, type FilmHudHandles } from "../film/filmHud";
 import { createFilmScore, type FilmScore } from "../film/score";
 import { RenderRuntime } from "../render";
@@ -102,6 +110,9 @@ export class AngkorApp {
   private filmAutoplay = false;
   private filmApiReady = false;
   private readonly renderRuntime: RenderRuntime;
+  private readonly weather: WeatherSystem;
+  private readonly weatherHud: WeatherHudHandles;
+  private weatherWasActive = false;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
@@ -206,6 +217,21 @@ export class AngkorApp {
       onExit: () => this.exitFilmMode(),
     });
     this.filmScore = createFilmScore();
+    this.weather = createWeatherSystem({
+      scene: this.scene,
+      camera: this.camera,
+      lights: this.lights,
+      sky: this.sky,
+      water: this.reconstruction.water,
+      wind: this.wind,
+      ripples: this.ripples,
+    });
+    this.weather.setHeights(this.reconstruction.groundY, this.reconstruction.waterY);
+    this.weatherHud = mountWeatherHud(hudRoot, (id) => this.setWeather(id));
+    if (this.filmMode) {
+      this.weather.setEnabled(false);
+      this.weatherHud.setVisible(false);
+    }
     mountTempleDrawer(hudRoot, (temple) => {
       this.ensurePark();
       this.labels?.setSelected(temple.id);
@@ -229,6 +255,7 @@ export class AngkorApp {
     });
     this.setLayerMode("lowpoly");
     this.setTimeOfDay("golden");
+    this.weather.setQuality(this.renderRuntime.getSettings().tier);
     this.applyPreset("overview", false);
     this.exposeFilmApi();
     this.hud.setStatus("Loading Angkor Wat…");
@@ -337,7 +364,8 @@ export class AngkorApp {
 
   private readonly tick = (time: number) => {
     if (this.renderRuntime.contextLost) return;
-    const dt = Math.max(0, Math.min(0.05, (time - this.lastTime) / 1000));
+    const frameDt = Math.max(0, (time - this.lastTime) / 1000);
+    const dt = Math.min(0.05, frameDt);
     this.lastTime = time;
     this.loadQueue.pump(this.filmMode ? 16 : 8);
     if (this.loadQueue.idle) this.finishWorldLoad();
@@ -354,6 +382,8 @@ export class AngkorApp {
     const zoom = this.syncZoom();
     const showPark = this.reconstruction.getMode() !== "tiles";
     this.wind.update(dt);
+    this.weather.setQuality(this.renderRuntime.getSettings().tier);
+    this.weather.update(Math.min(0.35, frameDt), time / 1000, TIME_OF_DAY[this.timeOfDay]);
     this.courtyard.update(dt, this.wind);
     this.reconstruction.update(time / 1000);
     this.lowpoly.update(this.wind);
@@ -372,6 +402,7 @@ export class AngkorApp {
       this.sanctuary.clone().setY(this.reconstruction.groundY + 28),
     );
     this.tileset.update(this.camera, this.renderer);
+    this.applyWeatherAtmosphere();
     this.renderRuntime.beginFrame({
       filmActive: false,
       courtyardLive:
@@ -405,6 +436,9 @@ export class AngkorApp {
     this.filmEnterQueued = true;
     this.filmApiReady = false;
     this.hud.setFilmMode(true);
+    this.weather.setEnabled(false);
+    this.weatherHud.setVisible(false);
+    this.weatherWasActive = false;
     this.filmHud.setVisible(true);
     this.filmHud.setHeadless(this.filmHeadless);
     this.renderRuntime.setFilmLocked(true);
@@ -461,6 +495,9 @@ export class AngkorApp {
     this.filmMode = false;
     this.filmEnterQueued = false;
     this.hud.setFilmMode(false);
+    this.weather.setEnabled(true);
+    this.weatherHud.setVisible(true);
+    this.weatherHud.setWeather(this.weather.getWeather());
     this.filmHud.setVisible(false);
     this.renderRuntime.setFilmActive(false);
     this.renderRuntime.setFilmLocked(this.filmHeadless);
@@ -600,6 +637,7 @@ export class AngkorApp {
         this.hud.setGustMode(true);
       }
       this.aimActiveLights();
+      this.applyWeatherAtmosphere();
     });
     if (!animate) this.syncZoom();
   }
@@ -653,6 +691,7 @@ export class AngkorApp {
     this.park?.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
     this.swifts.setCenter(this.sanctuary, BAKED_ELEVATION.groundY);
     this.ripples.setWaterY(BAKED_ELEVATION.waterY);
+    this.weather.setHeights(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
     this.courtyard.setGroundY(BAKED_ELEVATION.groundY);
     this.courtyardInput.groundPlane.constant = -this.courtyard.origin.y;
     syncPresetElevations(BAKED_ELEVATION.groundY, BAKED_ELEVATION.waterY);
@@ -670,7 +709,36 @@ export class AngkorApp {
     this.reconstruction.water.setAtmosphere(preset.waterColor, preset.skyHorizon);
     this.hud.setTimeOfDay(id);
     this.aimActiveLights();
+    this.applyWeatherAtmosphere();
     this.renderRuntime.markWorldChanged();
+  }
+
+  private setWeather(id: WeatherId): void {
+    if (this.filmMode) return;
+    this.weather.setWeather(id);
+    this.weatherHud.setWeather(id);
+    this.renderRuntime.markWorldChanged();
+  }
+
+  private applyWeatherAtmosphere(): void {
+    if (this.filmMode) return;
+    const preset = TIME_OF_DAY[this.timeOfDay];
+    const mood = this.weather.getMood();
+    if (moodIsClear(mood)) {
+      if (!this.weatherWasActive) return;
+      applyTimeOfDay(this.scene, this.lights, preset);
+      this.reconstruction.water.setAtmosphere(preset.waterColor, preset.skyHorizon);
+      this.reconstruction.water.setWeather(0, 0, 0);
+      this.sky.setWeatherMood(0, 0, 0, 0);
+      this.wind.setWeatherBoost(1);
+      this.ripples.setRain(0);
+      this.aimActiveLights();
+      this.weather.applyAtmosphere(preset);
+      this.weatherWasActive = false;
+      return;
+    }
+    this.weatherWasActive = true;
+    this.weather.applyAtmosphere(preset);
   }
 
   private aimActiveLights(): void {
@@ -709,6 +777,8 @@ export class AngkorApp {
         waterY: this.reconstruction.waterY,
         layerMode: this.reconstruction.getMode(),
         timeOfDay: this.timeOfDay,
+        weather: this.weather.getWeather(),
+        weatherMood: this.weather.getMood(),
         soundEnabled: this.sound.enabled,
         windReversed: this.wind.reversed,
         gustCount: this.wind.getGustCount(),
@@ -730,6 +800,8 @@ export class AngkorApp {
       },
       setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),
       setTimeOfDay: (id: TimeOfDayId) => this.setTimeOfDay(id),
+      setWeather: (id: WeatherId) => this.setWeather(id),
+      strikeWeather: () => this.weather.strikeNow(),
       reverseWind: () => this.wind.reverse(),
       pause: () => {
         this.renderer.setAnimationLoop(null);

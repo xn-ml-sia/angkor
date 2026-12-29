@@ -11,6 +11,7 @@ import { BAKED_ELEVATION } from "../geo/elevation";
 export interface LotusRipples {
   group: Group;
   setWaterY: (waterY: number) => void;
+  setRain: (rain: number) => void;
   update: (time: number) => void;
   dispose: () => void;
 }
@@ -42,6 +43,7 @@ export function createLotusRipples(origins: Vector3[]): LotusRipples {
   }
 
   let waterY = BAKED_ELEVATION.waterY;
+  let rain = 0;
 
   return {
     group,
@@ -51,10 +53,14 @@ export function createLotusRipples(origins: Vector3[]): LotusRipples {
         ring.position.y = waterY + 0.06;
       }
     },
+    setRain: (next) => {
+      rain = next;
+      material.opacity = 0.28 + rain * 0.34;
+    },
     update: (time) => {
       for (const ring of rings) {
-        const phase = (time * 0.35 + (ring.userData.phase as number)) % 1;
-        const scale = 0.6 + phase * 3.4;
+        const phase = (time * (0.35 + rain * 0.85) + (ring.userData.phase as number)) % 1;
+        const scale = 0.6 + phase * (3.4 + rain * 2.2);
         ring.scale.setScalar(scale);
         ring.position.y = waterY + 0.06;
       }
