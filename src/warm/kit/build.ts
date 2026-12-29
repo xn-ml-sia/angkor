@@ -180,7 +180,7 @@ export function buildPrasat(mats: Mats, seed: number, twin: boolean): Built {
     body.add(a, b);
     crown.add(a.userData.finial as Group, b.userData.finial as Group);
   } else {
-    const tower = makeTower(1 + roll() * 0.12, 0, 0);
+    const tower = makeTower(1.08 + roll() * 0.12, 0, 0);
     body.add(tower);
     crown.add(tower.userData.finial as Group);
   }
@@ -195,8 +195,8 @@ export function buildPrasat(mats: Mats, seed: number, twin: boolean): Built {
 export function buildTree(mats: Mats, seed: number, autumn: boolean, twin: boolean): Built {
   const roll = rng(hash(seed, 19, autumn ? 3 : 1));
   const trunkMat = mats.wood(PAL.trunk);
-  const leaf = mats.foliage(autumn ? PAL.autumn : PAL.leaf);
-  const leaf2 = mats.foliage(autumn ? PAL.autumnGold : PAL.leafLite);
+  const leaf = mats.foliage(autumn ? (seed % 2 === 0 ? PAL.autumn : PAL.autumnRed) : seed % 3 === 0 ? PAL.leafBlue : PAL.leaf);
+  const leaf2 = mats.foliage(autumn ? PAL.autumnGold : seed % 2 === 0 ? PAL.leafLite : PAL.leafGold);
   const roots = part("tree-roots");
   const trunk = part("tree-trunk");
   const canopy = part("tree-canopy");
@@ -221,7 +221,7 @@ export function buildTree(mats: Mats, seed: number, autumn: boolean, twin: boole
 export function buildPalm(mats: Mats, seed: number, tall: boolean, twin: boolean): Built {
   const roll = rng(hash(seed, 23, tall ? 4 : 2));
   const trunkMat = mats.wood(PAL.trunk);
-  const frond = mats.foliage(PAL.leafLite);
+  const frond = mats.foliage(seed % 2 === 0 ? PAL.leafLite : PAL.leafGold);
   const fruit = mats.foliage(PAL.autumnGold);
   const roots = part("palm-roots");
   const trunk = part("palm-trunk");
@@ -279,7 +279,7 @@ export function buildHouse(mats: Mats, seed: number, kind: "hut" | "house" | "to
   const roll = rng(hash(seed, 31, kind.length));
   const wood = mats.wood(PAL.wood);
   const dark = mats.wood(PAL.woodDark);
-  const thatch = mats.wood(PAL.thatch);
+  const thatch = mats.wood(seed % 3 === 0 ? PAL.roofOchre : seed % 3 === 1 ? PAL.thatch : PAL.roof);
   const cloth = mats.cloth(PAL.clothGold);
   const stilts = part("house-stilts");
   const body = part("house-body");

@@ -1,6 +1,6 @@
 import { Group } from "three";
 import type { LandDisc, PieceSpot, WarmIsland, WarmLook } from "../contract";
-import { add, applyGrow, cone, disposeObject, growBit, irregularPrism, paint, type GrowBit } from "./mesh";
+import { add, applyGrow, box, cone, disposeObject, growBit, irregularPrism, paint, type GrowBit } from "./mesh";
 import { PAL } from "./palette";
 import { clamp, easeOutBack, easeOutCubic, hash, rng } from "./rng";
 
@@ -11,60 +11,77 @@ interface IslandSpec {
   height: number;
   sides: number;
   yaw: number;
+  stretchX: number;
+  stretchZ: number;
   slotCount: number;
 }
 
+const CLUSTER: Array<Pick<IslandSpec, "x" | "z" | "radius" | "height" | "sides" | "slotCount">> = [
+  { x: 0.05, z: -0.1, radius: 5.7, height: 1.42, sides: 9, slotCount: 6 },
+  { x: -11.15, z: 3.15, radius: 4.7, height: 1.2, sides: 8, slotCount: 5 },
+  { x: 11.35, z: -3.15, radius: 5.15, height: 1.28, sides: 10, slotCount: 5 },
+  { x: 2.05, z: 11.15, radius: 4.55, height: 1.14, sides: 7, slotCount: 5 },
+  { x: -6.15, z: -7.05, radius: 3.95, height: 1.22, sides: 11, slotCount: 5 },
+  { x: 6.45, z: 6.55, radius: 3.55, height: 1.1, sides: 8, slotCount: 5 },
+];
+
 function specFor(index: number): IslandSpec {
   const roll = rng(hash(index, 17, 904));
-  if (index === 0) {
+  const preset = CLUSTER[index];
+  if (preset) {
     return {
-      x: 0.15,
-      z: -0.2,
-      radius: 5.6,
-      height: 1.42,
-      sides: 8,
-      yaw: 0.18,
-      slotCount: 9,
+      ...preset,
+      yaw: roll() * Math.PI * 2,
+      stretchX: 0.88 + roll() * 0.26,
+      stretchZ: 0.86 + roll() * 0.28,
     };
   }
-  const angle = index * 2.399963 + roll() * 0.35;
-  const spread = Math.min(26.5, 8.4 + index * 3.15 + roll() * 1.1);
+  const angle = index * 2.399963 + 0.4;
+  const spread = Math.min(18.5, 8.8 + (index - CLUSTER.length) * 2.4);
   return {
     x: Math.cos(angle) * spread,
-    z: Math.sin(angle) * spread * 0.86,
-    radius: 3.5 + roll() * 1.5,
-    height: 1.08 + roll() * 0.48,
-    sides: 7 + (index % 3),
+    z: Math.sin(angle) * spread * 0.9,
+    radius: 2.6 + roll() * 0.9,
+    height: 1.05 + roll() * 0.28,
+    sides: 7 + (index % 5),
     yaw: roll() * Math.PI * 2,
-    slotCount: 6 + (index % 5),
+    stretchX: 0.86 + roll() * 0.3,
+    stretchZ: 0.84 + roll() * 0.32,
+    slotCount: 6 + (index % 3),
   };
 }
 
-function radii(sides: number, radius: number, jitter: number, roll: () => number): number[] {
+function outline(spec: IslandSpec, roll: () => number): number[] {
   const out: number[] = [];
-  for (let i = 0; i < sides; i += 1) {
-    out.push(radius * (1 - jitter + roll() * jitter * 2));
+  const lobe = Math.floor(roll() * spec.sides);
+  for (let i = 0; i < spec.sides; i += 1) {
+    const angle = spec.yaw + (i / spec.sides) * Math.PI * 2;
+    const wobble = 0.92 + roll() * 0.12;
+    const stretch = Math.hypot(Math.cos(angle) * spec.stretchX, Math.sin(angle) * spec.stretchZ);
+    const bump = i === lobe || i === (lobe + 1) % spec.sides ? 1.07 : 1;
+    out.push(spec.radius * wobble * stretch * bump);
   }
   return out;
 }
 
+function scaled(radii: number[], factor: number): number[] {
+  return radii.map((radius) => radius * factor);
+}
+
 function slotsFor(spec: IslandSpec, topY: number): PieceSpot[] {
-  const roll = rng(hash(Math.round(spec.x * 100), Math.round(spec.z * 100), spec.slotCount, 3));
+  const roll = rng(hash(Math.round(spec.x * 100), Math.round(spec.z * 100), spec.slotCount, 11));
   const slots: PieceSpot[] = [];
-  const inner = Math.max(1, Math.round(spec.slotCount * 0.34));
+  const ring = spec.radius * 0.62;
   for (let i = 0; i < spec.slotCount; i += 1) {
-    const ring = i < inner ? 0.28 : 0.62;
-    const count = i < inner ? inner : spec.slotCount - inner;
-    const k = i < inner ? i : i - inner;
-    const angle = spec.yaw + (k / count) * Math.PI * 2 + (i < inner ? 0.4 : 0.12) + roll() * 0.18;
-    const reach = spec.radius * (ring + roll() * 0.08);
-    const x = spec.x + Math.cos(angle) * reach;
-    const z = spec.z + Math.sin(angle) * reach;
+    const angle = spec.yaw + (i / spec.slotCount) * Math.PI * 2 + (roll() - 0.5) * 0.08;
+    const reach = ring * (0.96 + roll() * 0.04);
+    const x = spec.x + Math.cos(angle) * reach * spec.stretchX;
+    const z = spec.z + Math.sin(angle) * reach * spec.stretchZ;
     slots.push({
       x,
       y: topY,
       z,
-      yaw: Math.atan2(spec.x - x, spec.z - z) + (roll() - 0.5) * 0.5,
+      yaw: Math.atan2(spec.x - x, spec.z - z) + (roll() - 0.5) * 0.25,
     });
   }
   return slots;
@@ -76,15 +93,14 @@ export function createIsland(look: WarmLook, index: number): WarmIsland {
   const group = new Group();
   group.name = `warm-island-${index}`;
   group.position.set(spec.x, 0, spec.z);
-  group.rotation.y = spec.yaw;
 
   const stone = look.material("stone", PAL.ashlar);
   const laterite = look.material("stone", PAL.laterite);
   const wet = look.material("stone", PAL.wet);
   const carved = look.material("stone", PAL.carved);
-  const land = look.material("land", PAL.grass);
+  const land = look.material("land", index % 2 === 0 ? PAL.grass : PAL.lawn);
   const landDeep = look.material("land", PAL.grassDeep);
-  const foliage = look.material("foliage", PAL.leafLite);
+  const foliage = look.material("foliage", index % 3 === 0 ? PAL.leafLite : PAL.leaf);
 
   const body = new Group();
   body.name = "island-body";
@@ -92,40 +108,76 @@ export function createIsland(look: WarmLook, index: number): WarmIsland {
   grass.name = "island-grass";
   const tufts = new Group();
   tufts.name = "island-tufts";
+  const steps = new Group();
+  steps.name = "island-steps";
 
   const h = spec.height;
   const r = spec.radius;
-  add(
-    body,
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 1.16, 0.08, roll), -0.72, -0.08), wet),
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 1.06, 0.07, roll), -0.1, h * 0.28), laterite),
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 0.94, 0.06, roll), h * 0.26, h * 0.58), stone),
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 0.82, 0.05, roll), h * 0.56, h * 0.82), carved),
-  );
+  const rim = outline(spec, roll);
+  const wetMesh = paint(irregularPrism(spec.sides, scaled(rim, 0.9), -0.7, -0.12), wet);
+  const lateriteMesh = paint(irregularPrism(spec.sides, scaled(rim, 1.0), -0.1, h * 0.32), laterite);
+  const stoneMesh = paint(irregularPrism(spec.sides, scaled(rim, 0.9), h * 0.3, h * 0.6), stone);
+  const carvedMesh = paint(irregularPrism(spec.sides, scaled(rim, 0.8), h * 0.58, h * 0.84), carved);
+  wetMesh.name = "terrace-wet";
+  lateriteMesh.name = "terrace-laterite";
+  stoneMesh.name = "terrace-stone";
+  carvedMesh.name = "terrace-carved";
+  add(body, wetMesh, lateriteMesh, stoneMesh, carvedMesh);
   add(
     grass,
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 0.78, 0.05, roll), h * 0.8, h), land),
-    paint(irregularPrism(spec.sides, radii(spec.sides, r * 0.42, 0.08, roll), h - 0.02, h + 0.08), landDeep),
+    paint(irregularPrism(spec.sides, scaled(rim, 0.84), h * 0.82, h), land),
+    paint(irregularPrism(spec.sides, scaled(rim, 0.36), h - 0.02, h + 0.08), landDeep),
   );
 
-  const tuftCount = 8 + (index % 4);
+  const tuftCount = 7 + (index % 4);
   for (let i = 0; i < tuftCount; i += 1) {
-    const angle = roll() * Math.PI * 2;
-    const reach = r * (0.18 + roll() * 0.48);
-    const tuft = cone(foliage, 0.1 + roll() * 0.05, 0.28 + roll() * 0.16, 3, Math.cos(angle) * reach, h, Math.sin(angle) * reach);
-    tufts.add(tuft);
+    const angle = spec.yaw + roll() * Math.PI * 2;
+    const reach = r * (0.16 + roll() * 0.4);
+    tufts.add(
+      cone(
+        foliage,
+        0.09 + roll() * 0.05,
+        0.24 + roll() * 0.14,
+        3,
+        Math.cos(angle) * reach * spec.stretchX,
+        h,
+        Math.sin(angle) * reach * spec.stretchZ,
+      ),
+    );
   }
 
-  add(group, body, grass, tufts);
+  const stepYaw = roll() * Math.PI * 2;
+  for (let i = 0; i < 3; i += 1) {
+    const reach = r * (0.62 + i * 0.08);
+    steps.add(
+      box(
+        i === 2 ? laterite : stone,
+        0.78,
+        0.11,
+        0.32,
+        Math.cos(stepYaw) * reach,
+        Math.max(0.04, h * 0.34 - i * 0.12),
+        Math.sin(stepYaw) * reach,
+        stepYaw + Math.PI * 0.5,
+      ),
+    );
+  }
+
+  add(group, body, grass, tufts, steps);
 
   const topY = h;
   const bits: GrowBit[] = [
     growBit(body, 0, "rise"),
     growBit(grass, 0.28, "unfurl"),
+    growBit(steps, 0.4, "rise"),
     growBit(tufts, 0.55, "pop"),
   ];
 
-  const disc: LandDisc = { x: spec.x, z: spec.z, radius: spec.radius * 1.08 };
+  const disc: LandDisc = {
+    x: spec.x,
+    z: spec.z,
+    radius: spec.radius * Math.max(spec.stretchX, spec.stretchZ) * 1.02,
+  };
   const island: WarmIsland = {
     object: group,
     disc,

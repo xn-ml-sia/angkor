@@ -1,6 +1,4 @@
 import { Group } from "three";
-import { createGalleryBayPrototype } from "../../kit/galleryBay";
-import { createGopuraPortalPrototype } from "../../kit/gopuraPortal";
 import type { WarmLook, WarmPiece } from "../contract";
 import {
   buildBanner,
@@ -12,10 +10,7 @@ import {
   buildTree,
   finish,
   matsOf,
-  measure,
-  paintClone,
   pieceFromBuilt,
-  wrapImported,
   type Built,
   type Mats,
 } from "./build";
@@ -24,74 +19,93 @@ import { add, ball, box, cone, cyl, dodec, ico } from "./mesh";
 import { PAL } from "./palette";
 import { hash, rng } from "./rng";
 
-let galleryProto: ReturnType<typeof createGalleryBayPrototype> | null = null;
-let gopuraProto: ReturnType<typeof createGopuraPortalPrototype> | null = null;
-
-function gallery() {
-  galleryProto ??= createGalleryBayPrototype();
-  return galleryProto;
-}
-function gopura() {
-  gopuraProto ??= createGopuraPortalPrototype();
-  return gopuraProto;
-}
-
-function importedStone(
-  mats: Mats,
-  source: Group,
-  scale: number,
-  name: string,
-  glow = 0,
-): Built {
-  const wrapped = wrapImported(source, scale);
-  const size = measure(wrapped);
+function buildGopura(mats: Mats, scale: number, name: string): Built {
+  const stone = mats.stone(PAL.ashlar);
+  const carved = mats.stone(PAL.carved);
+  const dark = mats.stone(PAL.dark);
+  const roof = mats.stone(name === "small-gate" ? PAL.roofOchre : PAL.roof);
+  const relief = mats.stone(PAL.relief);
   const base = new Group();
-  base.name = `${name}-base`;
-  add(base, box(mats.stone(PAL.dark), size.radius * 1.5, 0.08, size.radius * 1.2, 0, 0, 0));
   const body = new Group();
-  body.name = `${name}-body`;
-  body.add(wrapped);
-  return finish("stone", name, size.radius, size.height, glow, [
+  const crown = new Group();
+  const w = 1.7 * scale;
+  const d = 0.7 * scale;
+  add(base, box(dark, w * 1.15, 0.12, d * 1.3, 0, 0, 0), box(stone, w, 0.1, d, 0, 0.12, 0));
+  add(
+    body,
+    box(stone, 0.38 * scale, 0.95 * scale, d, -w * 0.36, 0.22, 0),
+    box(stone, 0.38 * scale, 0.95 * scale, d, w * 0.36, 0.22, 0),
+    box(carved, w * 0.7, 0.16 * scale, d * 0.7, 0, 1.12 * scale, 0),
+    box(dark, 0.46 * scale, 0.7 * scale, 0.05, 0, 0.28, -0.02),
+  );
+  add(
+    crown,
+    box(roof, w * 1.02, 0.14 * scale, d * 0.95, 0, 1.28 * scale, 0),
+    box(stone, w * 0.74, 0.16 * scale, d * 0.72, 0, 1.42 * scale, 0),
+    box(roof, w * 0.5, 0.14 * scale, d * 0.52, 0, 1.58 * scale, 0),
+    box(stone, 0.32 * scale, 0.38 * scale, 0.32 * scale, 0, 1.72 * scale, 0),
+    cone(carved, 0.2 * scale, 0.55 * scale, 5, 0, 2.1 * scale, 0),
+    cone(roof, 0.16 * scale, 0.28 * scale, 4, -w * 0.42, 1.4 * scale, 0),
+    cone(roof, 0.16 * scale, 0.28 * scale, 4, w * 0.42, 1.4 * scale, 0),
+  );
+  for (const x of [-w * 0.22, 0, w * 0.22]) {
+    crown.add(cone(relief, 0.06 * scale, 0.22 * scale, 4, x, 1.7 * scale, d * 0.28));
+  }
+  return finish("stone", name, w * 0.58, 2.7 * scale, 0, [
     { node: base, delay: 0, mode: "rise" },
-    { node: body, delay: 0.18, mode: "rise" },
+    { node: body, delay: 0.16, mode: "rise" },
+    { node: crown, delay: 0.42, mode: "pop" },
   ]);
 }
 
-function buildGopura(mats: Mats, scale: number, name: string): Built {
-  const proto = gopura();
-  const source = new Group();
-  source.add(
-    paintClone(proto.ashlar, mats.stone(PAL.ashlar)),
-    paintClone(proto.carved, mats.stone(PAL.carved)),
-    paintClone(proto.dark, mats.stone(PAL.dark)),
-    paintClone(proto.relief, mats.stone(PAL.relief)),
-    paintClone(proto.roof, mats.stone(PAL.roof)),
-  );
-  return importedStone(mats, source, scale, name);
-}
-
 function buildGallery(mats: Mats, name: string, corner: boolean): Built {
-  const proto = gallery();
-  const source = new Group();
-  source.add(
-    paintClone(proto.flagstone, mats.stone(PAL.flag)),
-    paintClone(proto.ashlar, mats.stone(PAL.ashlar)),
-    paintClone(proto.carved, mats.stone(PAL.carved)),
-    paintClone(proto.dark, mats.stone(PAL.dark)),
-    paintClone(proto.roof, mats.stone(PAL.roof)),
-    paintClone(proto.relief, mats.stone(PAL.relief)),
+  const stone = mats.stone(PAL.ashlar);
+  const carved = mats.stone(PAL.carved);
+  const dark = mats.stone(PAL.dark);
+  const roof = mats.stone(PAL.roofDeep);
+  const flag = mats.stone(PAL.flag);
+  const base = new Group();
+  const body = new Group();
+  const top = new Group();
+  const len = corner ? 1.7 : 2.2;
+  add(base, box(flag, 0.7, 0.1, len, 0, 0, 0));
+  add(
+    body,
+    box(stone, 0.1, 0.28, len * 0.8, -0.24, 0.1, 0),
+    box(stone, 0.1, 0.28, len * 0.8, 0.24, 0.1, 0),
+    box(dark, 0.36, 0.34, 0.06, 0, 0.38, -len * 0.42),
+    box(dark, 0.36, 0.34, 0.06, 0, 0.38, len * 0.42),
   );
-  const window = new Group();
-  window.position.x = proto.windowX;
-  window.add(
-    paintClone(proto.window.ashlar, mats.stone(PAL.ashlar)),
-    paintClone(proto.window.carved, mats.stone(PAL.carved)),
-    paintClone(proto.window.dark, mats.stone(PAL.dark)),
-    paintClone(proto.window.relief, mats.stone(PAL.relief)),
+  for (const z of [-len * 0.34, -len * 0.12, len * 0.12, len * 0.34]) {
+    body.add(
+      box(carved, 0.1, 0.7, 0.1, -0.28, 0.1, z),
+      box(carved, 0.1, 0.7, 0.1, 0.28, 0.1, z),
+    );
+  }
+  const leftRoof = box(roof, 0.42, 0.08, len + 0.16, -0.16, 0.86, 0);
+  const rightRoof = box(roof, 0.42, 0.08, len + 0.16, 0.16, 0.86, 0);
+  leftRoof.rotation.z = 0.42;
+  rightRoof.rotation.z = -0.42;
+  add(
+    top,
+    leftRoof,
+    rightRoof,
+    box(stone, 0.16, 0.1, len * 0.92, 0, 1.02, 0),
+    box(carved, 0.28, 0.22, 0.28, 0, 0.8, -len * 0.46),
+    box(carved, 0.28, 0.22, 0.28, 0, 0.8, len * 0.46),
+    cone(carved, 0.14, 0.36, 4, 0, 1.02, -len * 0.46),
+    cone(carved, 0.14, 0.36, 4, 0, 1.02, len * 0.46),
   );
-  source.add(window);
-  if (corner) source.rotation.y = Math.PI * 0.5;
-  return importedStone(mats, source, 0.28, name);
+  if (corner) {
+    body.rotation.y = Math.PI * 0.5;
+    top.rotation.y = Math.PI * 0.5;
+    base.rotation.y = Math.PI * 0.5;
+  }
+  return finish("stone", name, 1.2, 1.7, 0, [
+    { node: base, delay: 0, mode: "rise" },
+    { node: body, delay: 0.16, mode: "rise" },
+    { node: top, delay: 0.4, mode: "pop" },
+  ]);
 }
 
 function buildNaga(mats: Mats, corner: boolean): Built {
@@ -268,25 +282,34 @@ function buildWoodMisc(mats: Mats, seed: number, name: string): Built {
   }
   if (name === "long-boat" || name === "canoe" || name === "pier" || name === "walkway" || name === "timber-bridge" || name === "dash-log") {
     if (name === "pier" || name === "walkway" || name === "timber-bridge") {
-      add(base, box(wood, 0.72, 0.07, 0.32, 0, 0.16, 0));
-      add(base, cyl(dark, 0.035, 0.04, 0.16, 4, -0.26, 0, 0.1), cyl(dark, 0.035, 0.04, 0.16, 4, 0.26, 0, -0.1));
-      if (name === "timber-bridge") add(top, box(dark, 0.72, 0.04, 0.04, 0, 0.28, 0.14), box(dark, 0.72, 0.04, 0.04, 0, 0.28, -0.14));
-      return finish("wood", name, 0.42, 0.34, 0, [
+      const stone = mats.stone(PAL.ashlar);
+      const laterite = mats.stone(PAL.laterite);
+      const carved = mats.stone(PAL.carved);
+      add(
+        base,
+        box(laterite, 0.78, 0.1, 0.42, 0, 0, 0.16),
+        box(stone, 0.68, 0.1, 0.38, 0, 0.1, 0),
+        box(carved, 0.58, 0.1, 0.34, 0, 0.2, -0.16),
+      );
+      if (name === "timber-bridge") {
+        add(top, box(wood, 0.12, 0.28, 0.12, -0.28, 0.3, 0), box(wood, 0.12, 0.28, 0.12, 0.28, 0.3, 0), box(dark, 0.7, 0.06, 0.08, 0, 0.56, 0));
+      }
+      return finish("stone", name, 0.48, name === "timber-bridge" ? 0.64 : 0.32, 0, [
         { node: base, delay: 0, mode: "rise" },
         { node: top, delay: 0.28, mode: "rise" },
       ]);
     }
     if (name === "dash-log") {
-      const log = cyl(dark, 0.08, 0.09, 0.62, 5, 0, 0.08, 0);
+      const log = cyl(dark, 0.07, 0.08, 0.42, 5, 0, 0.07, 0);
       log.rotation.z = Math.PI * 0.5;
-      log.position.y = 0.09;
-      add(base, log);
-      return finish("wood", name, 0.36, 0.18, 0, [{ node: base, delay: 0, mode: "pop" }]);
+      log.position.y = 0.08;
+      add(base, log, box(mats.stone(PAL.laterite), 0.5, 0.06, 0.22, 0, 0, 0));
+      return finish("wood", name, 0.3, 0.16, 0, [{ node: base, delay: 0, mode: "pop" }]);
     }
-    const len = name === "canoe" ? 0.95 : 1.35;
-    add(base, box(wood, 0.28, 0.12, len, 0, 0.04, 0), cone(dark, 0.14, 0.22, 4, 0, 0.04, len * 0.5));
-    add(top, box(thatch, 0.04, 0.28, 0.18, 0, 0.16, -0.1));
-    return finish("water", name, 0.7, 0.45, 0, [
+    const len = name === "canoe" ? 0.72 : 0.95;
+    add(base, box(mats.stone(PAL.flag), 0.42, 0.06, len * 0.7, 0, 0, 0), box(wood, 0.24, 0.1, len, 0, 0.06, 0), cone(dark, 0.12, 0.18, 4, 0, 0.06, len * 0.42));
+    add(top, box(thatch, 0.04, 0.22, 0.14, 0, 0.16, -0.06));
+    return finish("water", name, 0.52, 0.4, 0, [
       { node: base, delay: 0, mode: "rise" },
       { node: top, delay: 0.35, mode: "unfurl" },
     ]);
@@ -315,9 +338,9 @@ function buildMember(mats: Mats, member: string, seed: number, digit: number): B
     case "twin-prasat":
       return buildPrasat(mats, seed, true);
     case "gopura":
-      return buildGopura(mats, 0.18, "gopura");
+      return buildGopura(mats, 0.96, "gopura");
     case "small-gate":
-      return buildGopura(mats, 0.15, "small-gate");
+      return buildGopura(mats, 0.84, "small-gate");
     case "stone-arch":
       return buildSimpleStone(mats, seed, "stone-arch");
     case "gallery":
@@ -413,7 +436,10 @@ export function createPiece(look: WarmLook, letter: string, index: number, seed:
   const choice = choosePiece(letter, index, seed);
   const mats = matsOf(look);
   const built = buildMember(mats, choice.member, hash(seed, index, letter.length), choice.digit);
-  if (choice.big) built.group.scale.setScalar(1.16);
+  const scale = choice.big ? 1.52 : 1.36;
+  built.group.scale.setScalar(scale);
+  built.radius *= scale;
+  built.height *= scale;
   built.group.rotation.y = ((hash(seed, index, 9) % 628) / 100) * (built.family === "living" ? 1 : 0.35);
   const piece = pieceFromBuilt(built, look, seed);
   piece.grow(0);

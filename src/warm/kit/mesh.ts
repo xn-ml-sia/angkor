@@ -181,7 +181,7 @@ export function irregularPrism(
     const b = a + 1;
     const c = ((i + 1) % sides) * 2;
     const d = c + 1;
-    indices.push(a, c, b, b, c, d);
+    indices.push(a, b, c, b, d, c);
   }
   const topCenter = positions.length / 3;
   positions.push(0, y1, 0);
