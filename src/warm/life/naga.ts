@@ -1,6 +1,16 @@
-import { Group, Mesh, Quaternion, Vector3, type Material, type Object3D } from "three";
+import {
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  Quaternion,
+  Shape,
+  Vector3,
+  type Material,
+  type Object3D,
+  type PerspectiveCamera,
+} from "three";
 import type { LandDisc, WarmLook } from "../contract";
-import { facetedBox, facetedCone, facetedCylinder, facetedIcosahedron } from "./geom";
+import { facetGeometry, facetedBox, facetedCone, facetedCylinder, facetedIcosahedron } from "./geom";
 import { mix, ramp, smooth } from "./math";
 
 const BODY = 0x2a6e58;
@@ -10,10 +20,16 @@ const CREST = 0xe6d08a;
 const UP = new Vector3(0, 1, 0);
 const DIR = new Vector3();
 const TURN = new Quaternion();
+const NEXT = new Vector3();
 
-const BODY_LENGTH = 8.2;
-const BODY_PAD = 2.15;
-const COIL = 1.05;
+/** Kit islands are about 5.3–6.6 m across; a prasat is about 3.5 m tall. */
+export const BODY_LENGTH = 8.4;
+export const BODY_PAD = 1.7;
+export const COIL = 1.35;
+export const BODY_RADIUS = 0.98;
+const TAIL_RADIUS = 0.42;
+const HEAD_LIFT = 4.35;
+const TAIL_DEPTH = 2.7;
 
 export interface NagaShow {
   group: Group;
@@ -25,6 +41,8 @@ export interface NagaShow {
   rose: boolean;
   dove: boolean;
   discs: LandDisc[];
+  camera: PerspectiveCamera;
+  waterHeight: (x: number, z: number) => number;
 }
 
 function mesh(geometry: ReturnType<typeof facetedBox>, material: Material): Mesh {
@@ -36,54 +54,119 @@ function mesh(geometry: ReturnType<typeof facetedBox>, material: Material): Mesh
 
 function makeHead(look: WarmLook, scale: number): Group {
   const head = new Group();
-  const skull = mesh(facetedIcosahedron(0.24 * scale, 0), look.material("stone", BODY));
-  skull.scale.set(1.05, 0.82, 1.35);
-  skull.position.set(0, 0.04 * scale, 0.16 * scale);
+  const skull = mesh(facetedIcosahedron(0.28 * scale, 0), look.material("stone", BODY));
+  skull.scale.set(1.05, 0.88, 1.32);
+  skull.position.set(0, 0.02 * scale, 0.1 * scale);
   head.add(skull);
 
-  const snout = mesh(facetedCone(0.1 * scale, 0.34 * scale, 5), look.material("stone", BELLY));
+  const snout = mesh(facetedCone(0.11 * scale, 0.38 * scale, 5), look.material("stone", BELLY));
   snout.rotation.x = Math.PI * 0.5;
-  snout.position.set(0, 0.0, 0.42 * scale);
+  snout.position.set(0, -0.02 * scale, 0.42 * scale);
   head.add(snout);
 
   for (const side of [-1, 1]) {
-    const eye = mesh(facetedIcosahedron(0.038 * scale, 0), look.material("glow", 0xf0d070));
-    eye.position.set(side * 0.11 * scale, 0.1 * scale, 0.22 * scale);
+    const eye = mesh(facetedIcosahedron(0.042 * scale, 0), look.material("glow", 0xf0d070));
+    eye.position.set(side * 0.12 * scale, 0.09 * scale, 0.2 * scale);
     head.add(eye);
   }
-
-  const hood = mesh(facetedBox(0.3 * scale, 0.58 * scale, 0.05 * scale), look.material("stone", HOOD));
-  hood.position.set(0, 0.26 * scale, -0.2 * scale);
-  hood.rotation.x = -0.18;
-  head.add(hood);
-
-  const crest = mesh(facetedCone(0.038 * scale, 0.18 * scale, 4), look.material("stone", CREST));
-  crest.position.set(0, 0.54 * scale, -0.18 * scale);
-  head.add(crest);
   return head;
+}
+
+function hoodFanGeometry(): ExtrudeGeometry {
+  const shape = new Shape();
+  const half = 1.92;
+  shape.moveTo(0, -0.18);
+  shape.lineTo(-0.42, 0.04);
+  shape.lineTo(-half * 0.82, 0.55);
+  const lobes = 5;
+  for (let i = 0; i < lobes; i += 1) {
+    const left = -1 + (i / lobes) * 2;
+    const mid = -1 + ((i + 0.5) / lobes) * 2;
+    const right = -1 + ((i + 1) / lobes) * 2;
+    const valley = 1.42 - Math.abs(left) * 0.18;
+    const peak = 2.38 - Math.abs(mid) * 0.34;
+    shape.lineTo(left * half, i === 0 ? 0.95 : valley);
+    shape.lineTo(mid * half, peak);
+    if (i === lobes - 1) shape.lineTo(right * half, 0.95);
+  }
+  shape.lineTo(half * 0.82, 0.55);
+  shape.lineTo(0.42, 0.04);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.18,
+    bevelEnabled: false,
+    steps: 1,
+  });
+  geometry.translate(0, 0, -0.09);
+  facetGeometry(geometry);
+  return geometry;
+}
+
+function addCurvedNeck(
+  look: WarmLook,
+  parent: Group,
+  x1: number,
+  y1: number,
+  z1: number,
+  bow: number,
+): void {
+  const parts = 5;
+  const x0 = x1 * 0.12;
+  const y0 = 0.02;
+  const z0 = 0.02;
+  const cx = x1 * 1.28;
+  const cy = y1 * 0.18;
+  const cz = 0.08 + bow;
+  for (let i = 0; i < parts; i += 1) {
+    const t0 = i / parts;
+    const t1 = (i + 1) / parts;
+    const sample = (t: number): Vector3 => {
+      const o = 1 - t;
+      return new Vector3(
+        o * o * x0 + 2 * o * t * cx + t * t * x1,
+        o * o * y0 + 2 * o * t * cy + t * t * y1,
+        o * o * z0 + 2 * o * t * cz + t * t * z1,
+      );
+    };
+    const a = sample(t0);
+    const b = sample(t1);
+    const piece = mesh(
+      facetedCylinder(0.1, 0.13, a.distanceTo(b) + 0.05, 5),
+      look.material("stone", BODY),
+    );
+    piece.position.copy(a).add(b).multiplyScalar(0.5);
+    DIR.copy(b).sub(a).normalize();
+    TURN.setFromUnitVectors(UP, DIR);
+    piece.quaternion.copy(TURN);
+    parent.add(piece);
+  }
 }
 
 function makeCrown(look: WarmLook): Group {
   const crown = new Group();
   crown.name = "naga-crown";
+  crown.rotation.order = "YXZ";
 
-  const collar = mesh(facetedCylinder(0.4, 0.48, 0.72, 6), look.material("stone", BODY));
-  collar.position.set(0, -0.18, -0.08);
+  const collar = mesh(facetedCylinder(0.62, 0.86, 0.78, 6), look.material("stone", BODY));
+  collar.position.set(0, -0.28, -0.06);
   crown.add(collar);
+
+  const fan = mesh(hoodFanGeometry(), look.material("stone", HOOD));
+  fan.position.set(0, 0.08, -0.28);
+  crown.add(fan);
 
   const necks = 5;
   for (let i = 0; i < necks; i += 1) {
     const u = i / (necks - 1);
-    const angle = (u - 0.5) * 2.05;
-    const neck = mesh(facetedCylinder(0.1, 0.14, 0.5, 5), look.material("stone", BODY));
-    neck.position.set(Math.sin(angle) * 0.34, 0.14, 0.08);
-    neck.rotation.z = -angle * 0.62;
-    crown.add(neck);
+    const angle = (u - 0.5) * 1.72;
+    const hx = Math.sin(angle) * 1.48;
+    const hy = 1.18 + Math.cos(angle) * 0.28;
+    const hz = 0.42;
+    addCurvedNeck(look, crown, hx, hy - 0.08, hz - 0.04, 0.72);
 
-    const head = makeHead(look, i === 2 ? 1.08 : 0.92);
-    head.position.set(Math.sin(angle) * 1.02, 0.36 + Math.cos(angle) * 0.2, 0.16);
-    head.rotation.y = angle * 1.12;
-    head.rotation.z = -angle * 0.18;
+    const head = makeHead(look, i === 2 ? 0.98 : 0.84);
+    head.position.set(hx, hy, hz);
+    head.rotation.y = angle * 0.42;
     crown.add(head);
   }
   return crown;
@@ -98,16 +181,17 @@ export function createNagaShow(look: WarmLook, segments: number): NagaShow {
   const bellyMat = look.material("stone", BELLY);
   for (let i = 0; i < segments; i += 1) {
     const t = i / Math.max(1, segments - 1);
-    const radius = mix(0.46, 0.18, t);
+    const radius = mix(BODY_RADIUS, TAIL_RADIUS, t);
     const segment = new Group();
     segment.name = `naga-seg-${i}`;
+    segment.userData.radius = radius;
     const core = mesh(
-      facetedCylinder(radius * 0.92, radius, 0.74, 6),
+      facetedCylinder(radius * 0.92, radius, 1.22, 7),
       i % 2 === 0 ? bodyMat : bellyMat,
     );
     segment.add(core);
-    const ridge = mesh(facetedBox(radius * 0.2, 0.52, radius * 0.14), look.material("stone", CREST));
-    ridge.position.z = radius * 0.82;
+    const ridge = mesh(facetedBox(radius * 0.2, 0.86, radius * 0.16), look.material("stone", CREST));
+    ridge.position.z = radius * 0.88;
     segment.add(ridge);
     group.add(segment);
   }
@@ -119,12 +203,14 @@ export function createNagaShow(look: WarmLook, segments: number): NagaShow {
     group,
     active: false,
     originX: 0,
-    originZ: 12,
+    originZ: 10,
     yaw: 0,
     age: 0,
     rose: false,
     dove: false,
     discs: [],
+    camera: look.camera,
+    waterHeight: look.waterHeight,
   };
 }
 
@@ -154,23 +240,27 @@ export function hideNaga(show: NagaShow): void {
   show.dove = false;
 }
 
+function coilAt(u: number, time: number, lift: number): number {
+  return (
+    Math.sin(u * Math.PI * 2.15 + time * 0.7) * COIL * lift +
+    Math.sin(u * Math.PI * 1.05) * 0.48 * lift
+  );
+}
+
 function bodyPoint(
   show: NagaShow,
   u: number,
   lift: number,
   time: number,
 ): { x: number; y: number; z: number } {
-  const sway = Math.sin(time * 1.15) * 0.12 * lift;
-  const coil = Math.sin(u * Math.PI * 1.55 + time * 0.7) * COIL * lift;
-  const along = u * BODY_LENGTH;
-  const localX = coil + sway;
-  const localZ = along;
-  const arch = Math.pow(1 - u, 1.05);
-  const y =
-    mix(-2.2, 5.35, lift) * arch -
-    u * 0.35 +
-    Math.sin(u * Math.PI * 1.8) * 0.72 * lift +
-    Math.sin(time * 1.7 + u * 4.6) * 0.08 * lift;
+  const sway = Math.sin(time * 1.05) * 0.12 * lift;
+  const localX = coilAt(u, time, lift) + sway;
+  const localZ = u * BODY_LENGTH;
+  const head = mix(0.2, HEAD_LIFT, lift);
+  const arch = Math.pow(1 - Math.min(u, 0.62) / 0.62, 1.15);
+  const plunge = smooth((u - 0.46) / 0.2) * (TAIL_DEPTH + 1.4);
+  const wave = Math.sin(u * Math.PI * 2) * 0.28 * lift * (1 - smooth((u - 0.4) / 0.2));
+  const y = head * arch - plunge + wave + Math.sin(time * 1.4 + u * 3.2) * 0.04 * lift;
   const cos = Math.cos(show.yaw);
   const sin = Math.sin(show.yaw);
   return {
@@ -198,29 +288,31 @@ export function updateNaga(
   for (let i = 0; i < count; i += 1) {
     const segment = segments[i];
     if (!segment) continue;
-    const u = (i + 0.55) / Math.max(1, count);
+    const u = (i + 0.4) / Math.max(1, count);
     const point = bodyPoint(show, u, lift, t);
-    const next = bodyPoint(show, Math.min(1, u + 0.05), lift, t);
+    const next = bodyPoint(show, Math.min(1, u + 0.04), lift, t);
     segment.position.set(point.x, point.y, point.z);
     DIR.set(next.x - point.x, next.y - point.y, next.z - point.z);
-    if (DIR.lengthSq() < 1e-6) DIR.set(0, 1, 0);
+    if (DIR.lengthSq() < 1e-6) DIR.set(0, -1, 0);
     DIR.normalize();
     TURN.setFromUnitVectors(UP, DIR);
     segment.quaternion.copy(TURN);
-    const appear = smooth(lift * 1.2 - u * 0.28);
-    segment.scale.setScalar(mix(0.22, 1, appear));
-    segment.visible = appear > 0.05 && point.y > -2.05;
+    const appear = smooth(lift * 1.22 - u * 0.16);
+    segment.scale.setScalar(mix(0.4, 1, appear));
+    const radius = typeof segment.userData.radius === "number" ? segment.userData.radius : BODY_RADIUS;
+    const water = show.waterHeight(point.x, point.z);
+    segment.visible = appear > 0.04 && point.y + radius + 1.1 > water;
   }
 
   const crown = show.group.getObjectByName("naga-crown");
   if (crown) {
-    const head = bodyPoint(show, 0.01, lift, t);
-    const neck = bodyPoint(show, 0.08, lift, t);
-    crown.position.set(head.x, head.y - 0.02, head.z);
-    crown.rotation.y = Math.atan2(head.x - neck.x, head.z - neck.z);
-    crown.rotation.x = -0.08 * lift;
-    crown.scale.setScalar(mix(0.28, 1, smooth(lift)));
-    crown.visible = lift > 0.06;
+    const head = bodyPoint(show, 0.0, lift, t);
+    crown.position.set(head.x, head.y + 0.18, head.z);
+    NEXT.set(show.camera.position.x - head.x, 0, show.camera.position.z - head.z);
+    crown.rotation.y = Math.atan2(NEXT.x, NEXT.z);
+    crown.rotation.x = -0.08;
+    crown.scale.setScalar(mix(0.35, 1, smooth(lift)));
+    crown.visible = lift > 0.08;
     result.x = crown.position.x;
     result.z = crown.position.z;
   }
@@ -245,12 +337,12 @@ export function nagaPathClear(
 ): boolean {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
-  for (let i = 0; i <= 12; i += 1) {
-    const u = i / 12;
+  for (let i = 0; i <= 14; i += 1) {
+    const u = i / 14;
     const along = u * BODY_LENGTH;
-    const coil = Math.sin(u * Math.PI * 1.55) * COIL;
+    const coil = Math.abs(Math.sin(u * Math.PI * 2.15)) * COIL + Math.abs(Math.sin(u * Math.PI * 1.05)) * 0.48;
     for (const side of [-1, 0, 1]) {
-      const localX = coil + side * 0.42;
+      const localX = coil * side;
       const px = x + localX * cos + along * sin;
       const pz = z - localX * sin + along * cos;
       for (const disc of discs) {

@@ -69,35 +69,35 @@ function mesh(geometry: ReturnType<typeof facetedBox>, material: ReturnType<Warm
 
 function makePerson(look: WarmLook, coat: number): { group: Group; leftLeg: Mesh; rightLeg: Mesh } {
   const group = new Group();
-  const body = mesh(facetedBox(0.22, 0.32, 0.14), look.material("cloth", coat));
-  body.position.y = 0.42;
-  const head = mesh(facetedIcosahedron(0.1, 0), look.material("skin", SKIN));
-  head.position.y = 0.66;
-  const sash = mesh(facetedBox(0.24, 0.06, 0.16), look.material("cloth", 0xe8d2a0));
-  sash.position.y = 0.3;
-  const leftLeg = mesh(facetedBox(0.07, 0.26, 0.08), look.material("cloth", 0x3a2a28));
-  leftLeg.position.set(-0.06, 0.13, 0);
-  const rightLeg = mesh(facetedBox(0.07, 0.26, 0.08), look.material("cloth", 0x3a2a28));
-  rightLeg.position.set(0.06, 0.13, 0);
+  const body = mesh(facetedBox(0.48, 0.62, 0.28), look.material("cloth", coat));
+  body.position.y = 1.03;
+  const head = mesh(facetedIcosahedron(0.22, 0), look.material("skin", SKIN));
+  head.position.y = 1.54;
+  const sash = mesh(facetedBox(0.52, 0.1, 0.32), look.material("cloth", 0xe8d2a0));
+  sash.position.y = 0.78;
+  const leftLeg = mesh(facetedBox(0.16, 0.72, 0.18), look.material("cloth", 0x3a2a28));
+  leftLeg.position.set(-0.14, 0.36, 0);
+  const rightLeg = mesh(facetedBox(0.16, 0.72, 0.18), look.material("cloth", 0x3a2a28));
+  rightLeg.position.set(0.14, 0.36, 0);
   group.add(body, head, sash, leftLeg, rightLeg);
   return { group, leftLeg, rightLeg };
 }
 
 function makeBoat(look: WarmLook): Group {
   const group = new Group();
-  const hull = mesh(facetedBox(0.55, 0.22, 2.6), look.material("wood", 0x8a4a2c));
-  hull.position.y = 0.08;
-  const inner = mesh(facetedBox(0.38, 0.08, 2.2), look.material("wood", 0xc4a06a));
-  inner.position.y = 0.16;
-  const prow = mesh(facetedCone(0.16, 0.7, 4), look.material("wood", 0x6a3820));
+  const hull = mesh(facetedBox(1.05, 0.38, 4.6), look.material("wood", 0x8a4a2c));
+  hull.position.y = 0.12;
+  const inner = mesh(facetedBox(0.72, 0.12, 3.9), look.material("wood", 0xc4a06a));
+  inner.position.y = 0.26;
+  const prow = mesh(facetedCone(0.28, 1.15, 4), look.material("wood", 0x6a3820));
   prow.rotation.x = Math.PI * 0.5;
-  prow.position.set(0, 0.18, 1.45);
-  const stern = mesh(facetedBox(0.42, 0.28, 0.12), look.material("wood", 0x6a3820));
-  stern.position.set(0, 0.22, -1.28);
-  const canopy = mesh(facetedBox(0.5, 0.06, 0.7), look.material("cloth", 0xd8c48a));
-  canopy.position.set(0, 0.48, -0.15);
-  const pole = mesh(facetedCylinder(0.03, 0.03, 0.4, 5), look.material("wood", 0x4a3018));
-  pole.position.set(0, 0.32, -0.15);
+  prow.position.set(0, 0.28, 2.7);
+  const stern = mesh(facetedBox(0.78, 0.48, 0.18), look.material("wood", 0x6a3820));
+  stern.position.set(0, 0.36, -2.3);
+  const canopy = mesh(facetedBox(0.95, 0.08, 1.3), look.material("cloth", 0xd8c48a));
+  canopy.position.set(0, 0.95, -0.2);
+  const pole = mesh(facetedCylinder(0.05, 0.05, 0.7, 5), look.material("wood", 0x4a3018));
+  pole.position.set(0, 0.62, -0.2);
   group.add(hull, inner, prow, stern, canopy, pole);
   return group;
 }
@@ -225,7 +225,7 @@ export function addIslandLife(
       z: island.disc.z,
       yaw: hash2(seed, 3) * Math.PI * 2,
       speed: 0.55 + hash2(seed, 5) * 0.25,
-      radius: island.disc.radius + 2.6 + seed * 0.8,
+      radius: 3.6 + seed * 1.15,
       seed,
       wake: 0,
     };
@@ -241,8 +241,8 @@ export function addIslandLife(
         mesh: bird.mesh,
         wingL: bird.wingL,
         wingR: bird.wingR,
-        radius: 8.2 + (i % 5) * 1.15,
-        height: 5.1 + (i % 4) * 0.42,
+        radius: 4.2 + (i % 5) * 1.35,
+        height: 6.6 + (i % 4) * 0.48,
         speed: 0.32 + (i % 3) * 0.07,
         phase: i * 0.7,
       });
@@ -301,34 +301,40 @@ export function updateAmbient(
 
   const cx = life.islands.reduce((sum, island) => sum + island.disc.x, 0) / Math.max(1, life.islands.length);
   const cz = life.islands.reduce((sum, island) => sum + island.disc.z, 0) / Math.max(1, life.islands.length);
+  const outer = life.islands.reduce((reach, island) => {
+    const span = Math.hypot(island.disc.x - cx, island.disc.z - cz) + island.disc.radius;
+    return Math.max(reach, span);
+  }, 5.4);
 
   for (const boat of life.boats) {
     boat.yaw += dt * boat.speed * 0.18 * stormSlow;
-    boat.x = cx + Math.cos(boat.yaw) * boat.radius;
-    boat.z = cz + Math.sin(boat.yaw) * boat.radius;
+    const orbit = outer + boat.radius;
+    boat.x = cx + Math.cos(boat.yaw) * orbit;
+    boat.z = cz + Math.sin(boat.yaw) * orbit;
     const heading = boat.yaw + Math.PI * 0.5;
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    const yF = look.waterHeight(boat.x + fx * 1.1, boat.z + fz * 1.1);
-    const yB = look.waterHeight(boat.x - fx * 1.1, boat.z - fz * 1.1);
-    const yL = look.waterHeight(boat.x - fz * 0.28, boat.z + fx * 0.28);
-    const yR = look.waterHeight(boat.x + fz * 0.28, boat.z - fx * 0.28);
+    const yF = look.waterHeight(boat.x + fx * 2.2, boat.z + fz * 2.2);
+    const yB = look.waterHeight(boat.x - fx * 2.2, boat.z - fz * 2.2);
+    const yL = look.waterHeight(boat.x - fz * 0.52, boat.z + fx * 0.52);
+    const yR = look.waterHeight(boat.x + fz * 0.52, boat.z - fx * 0.52);
     const y = (yF + yB + yL + yR) * 0.25;
-    boat.group.position.set(boat.x, y + 0.04, boat.z);
+    boat.group.position.set(boat.x, y + 0.06, boat.z);
     boat.group.rotation.y = heading;
-    boat.group.rotation.x = Math.atan2(yB - yF, 2.2);
-    boat.group.rotation.z = Math.atan2(yL - yR, 0.56);
+    boat.group.rotation.x = Math.atan2(yB - yF, 4.4);
+    boat.group.rotation.z = Math.atan2(yL - yR, 1.04);
     boat.wake -= dt;
     if (boat.wake <= 0) {
       boat.wake = 0.45;
-      look.ripple(boat.x - fx * 1.2, boat.z - fz * 1.2, 0.18);
+      look.ripple(boat.x - fx * 2.4, boat.z - fz * 2.4, 0.22);
     }
   }
 
   for (const bird of life.birds) {
     const angle = time * bird.speed + bird.phase;
-    const x = cx + Math.cos(angle) * bird.radius;
-    const z = cz + Math.sin(angle) * bird.radius * 0.86;
+    const orbit = outer + bird.radius;
+    const x = cx + Math.cos(angle) * orbit;
+    const z = cz + Math.sin(angle) * orbit * 0.86;
     const y = bird.height + Math.sin(angle * 2.1) * 0.45 - mood.storm * 0.8;
     bird.mesh.position.set(x, y, z);
     bird.mesh.rotation.y = angle + Math.PI * 0.5;
@@ -377,30 +383,34 @@ export function disposeAmbient(life: AmbientLife): void {
 
 export function openWater(
   life: AmbientLife,
-  fallbackX = 12.4,
-  fallbackZ = 3.2,
+  fallbackX = 8.1,
+  fallbackZ = 2.4,
 ): { x: number; z: number; yaw: number } {
   const discs = discsOf(life);
-  if (discs.length === 0) return { x: fallbackX, z: fallbackZ, yaw: 0.35 };
+  if (discs.length === 0) return { x: fallbackX, z: fallbackZ, yaw: 0.55 };
   const cx = discs.reduce((sum, disc) => sum + disc.x, 0) / discs.length;
   const cz = discs.reduce((sum, disc) => sum + disc.z, 0) / discs.length;
-  let best = { x: fallbackX, z: fallbackZ, yaw: 0.35, score: -1 };
-  for (let ring = 0; ring < 5; ring += 1) {
-    const radius = 13.2 + ring * 1.15;
-    for (let i = 0; i < 28; i += 1) {
-      const a = (i / 28) * Math.PI * 2;
+  const outer = discs.reduce((reach, disc) => {
+    return Math.max(reach, Math.hypot(disc.x - cx, disc.z - cz) + disc.radius);
+  }, 5.4);
+  let best = { x: fallbackX, z: fallbackZ, yaw: 0.55, score: -1 };
+  for (let ring = 0; ring < 7; ring += 1) {
+    const radius = outer + 1.8 + ring * 0.7;
+    for (let i = 0; i < 36; i += 1) {
+      const a = (i / 36) * Math.PI * 2;
       const x = cx + Math.cos(a) * radius;
       const z = cz + Math.sin(a) * radius;
       const outward = Math.atan2(x - cx, z - cz);
       const tangent = outward + Math.PI * 0.5;
-      for (const yaw of [outward, tangent, tangent + Math.PI]) {
+      for (const yaw of [tangent, tangent + Math.PI]) {
         if (!nagaPathClear(x, z, yaw, discs)) continue;
         let nearest = 99;
         for (const disc of discs) {
           nearest = Math.min(nearest, Math.hypot(x - disc.x, z - disc.z) - disc.radius);
         }
+        if (nearest < 1.5 || nearest > 5.2) continue;
         const view = x * 0.12 + z * 0.08;
-        const score = nearest + view;
+        const score = 10 - nearest + view - ring * 0.35;
         if (score > best.score) best = { x, z, yaw, score };
       }
     }
