@@ -163,6 +163,7 @@ export class AngkorApp {
     this.lights = addSceneLights(this.scene);
     this.sky = createSkyDome();
     this.camera = new PerspectiveCamera(50, 1, CAMERA_NEAR, CAMERA_FAR);
+    this.camera.layers.enable(1);
     this.camera.add(this.sky.mesh);
     this.scene.add(this.camera);
 
@@ -814,7 +815,7 @@ export class AngkorApp {
         ? "monsoon"
         : event === "night"
           ? "night"
-          : event === "clear"
+          : event === "clear" || event === "rainbow"
             ? "clear"
             : null;
     if (!next || this.weather.getWeather() === next) return;

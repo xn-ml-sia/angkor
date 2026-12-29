@@ -35,6 +35,9 @@ const TERRACE_Z = -3.6338;
 const GALLERY_WEST_X = 134.8262;
 
 const PERSON_HEIGHT_M = 1.7;
+/** Main camera sees this layer; reflection cameras stay on layer 0. */
+const PEOPLE_LAYER = 1;
+const SEPARATION_STRIDE = 4;
 const COUNTS: Record<WatQuality, number> = {
   lite: 10,
   balanced: 18,
@@ -120,34 +123,63 @@ function place(geometry: BufferGeometry, x: number, y: number, z: number): Buffe
   return geometry;
 }
 
-function finishFigure(parts: BufferGeometry[]): BufferGeometry {
+function mergeParts(parts: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
   if (!merged) {
     throw new Error("Unable to merge visitor geometry");
   }
-  merged.computeBoundingBox();
-  const box = merged.boundingBox;
-  if (box) {
-    const height = box.max.y - Math.min(0, box.min.y);
-    const scaleY = height > 0 ? PERSON_HEIGHT_M / height : 1;
-    merged.scale(1, scaleY, 1);
-    merged.translate(0, -Math.min(0, box.min.y) * scaleY, 0);
-  }
   return merged;
 }
 
-function visitorGeometry(shirt: number, pants: number, skin: number): BufferGeometry {
-  return finishFigure([
+function fitFigure(geometry: BufferGeometry, scaleY: number, minY: number): BufferGeometry {
+  geometry.scale(1, scaleY, 1);
+  geometry.translate(0, -Math.min(0, minY) * scaleY, 0);
+  return geometry;
+}
+
+function figureFit(geometry: BufferGeometry): { scaleY: number; minY: number } {
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box) return { scaleY: 1, minY: 0 };
+  const minY = Math.min(0, box.min.y);
+  const height = box.max.y - minY;
+  return { scaleY: height > 0 ? PERSON_HEIGHT_M / height : 1, minY };
+}
+
+function finishFigure(parts: BufferGeometry[]): BufferGeometry {
+  const merged = mergeParts(parts);
+  const fit = figureFit(merged);
+  return fitFigure(merged, fit.scaleY, fit.minY);
+}
+
+function visitorBodyGeometry(pants: number, skin: number): BufferGeometry {
+  return mergeParts([
     place(paint(new BoxGeometry(0.16, 0.72, 0.18), pants), -0.1, 0.36, 0),
     place(paint(new BoxGeometry(0.16, 0.72, 0.18), pants), 0.1, 0.36, 0),
-    place(paint(new BoxGeometry(0.42, 0.58, 0.24), shirt), 0, 1.01, 0),
     place(paint(new BoxGeometry(0.12, 0.5, 0.12), skin), -0.28, 0.98, 0),
     place(paint(new BoxGeometry(0.12, 0.5, 0.12), skin), 0.28, 0.98, 0),
     place(paint(new CylinderGeometry(0.07, 0.08, 0.1, 5), skin), 0, 1.35, 0),
     place(paint(new DodecahedronGeometry(0.145, 0), skin), 0, 1.52, 0),
     place(paint(new DodecahedronGeometry(0.15, 0), HAIR), 0, 1.58, -0.01),
   ]);
+}
+
+function visitorShirtGeometry(): BufferGeometry {
+  return mergeParts([place(paint(new BoxGeometry(0.42, 0.58, 0.24), 0xffffff), 0, 1.01, 0)]);
+}
+
+function fitVisitorParts(body: BufferGeometry, shirt: BufferGeometry): void {
+  const guide = visitorBodyGeometry(PANTS[0] ?? 0x3a3f4a, SKIN[0] ?? 0xc9956c);
+  const shirtGuide = visitorShirtGeometry();
+  const merged = mergeGeometries([guide, shirtGuide], false);
+  guide.dispose();
+  shirtGuide.dispose();
+  if (!merged) throw new Error("Unable to measure visitor geometry");
+  const fit = figureFit(merged);
+  merged.dispose();
+  fitFigure(body, fit.scaleY, fit.minY);
+  fitFigure(shirt, fit.scaleY, fit.minY);
 }
 
 function monkGeometry(): BufferGeometry {
@@ -252,9 +284,10 @@ function makeBatch(geometry: BufferGeometry, count: number, name: string): Batch
   });
   const mesh = new InstancedMesh(geometry, material, Math.max(1, count));
   mesh.name = name;
-  mesh.castShadow = true;
+  mesh.castShadow = false;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+  mesh.layers.set(PEOPLE_LAYER);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.count = count;
   return { mesh, geometry };
@@ -263,37 +296,41 @@ function makeBatch(geometry: BufferGeometry, count: number, name: string): Batch
 export function createPeople(host: WatHost): WatModule {
   const count = countFor(host.quality);
   const monkCount = Math.max(2, Math.round(count * 0.18));
-  const shirtCount = SHIRTS.length;
-  const visitorSlots = Array.from({ length: shirtCount }, () => 0);
-  const looks: Array<{ batch: number; monk: boolean }> = [];
+  const looks: Array<{ shirt: number; monk: boolean }> = [];
   let monksPlaced = 0;
   let visitorsPlaced = 0;
 
   for (let i = 0; i < count; i += 1) {
     const monk = monksPlaced < monkCount && (i % 5 === 2 || i >= count - (monkCount - monksPlaced));
     if (monk) {
-      looks.push({ batch: shirtCount, monk: true });
+      looks.push({ shirt: 0, monk: true });
       monksPlaced += 1;
     } else {
-      const batch = visitorsPlaced % shirtCount;
-      visitorSlots[batch] = (visitorSlots[batch] ?? 0) + 1;
-      looks.push({ batch, monk: false });
+      looks.push({ shirt: visitorsPlaced % SHIRTS.length, monk: false });
       visitorsPlaced += 1;
     }
   }
 
-  const batches: Batch[] = SHIRTS.map((shirt, index) =>
-    makeBatch(
-      visitorGeometry(
-        shirt,
-        PANTS[index % PANTS.length] ?? 0x3a3f4a,
-        SKIN[index % SKIN.length] ?? 0xc9956c,
-      ),
-      visitorSlots[index] ?? 0,
-      `warmwat-people-shirt-${index}`,
-    ),
-  );
-  batches.push(makeBatch(monkGeometry(), monkCount, "warmwat-people-monks"));
+  const visitorBody = visitorBodyGeometry(PANTS[0] ?? 0x3a3f4a, SKIN[0] ?? 0xc9956c);
+  const visitorShirt = visitorShirtGeometry();
+  fitVisitorParts(visitorBody, visitorShirt);
+  const batches: Batch[] = [
+    makeBatch(visitorBody, visitorsPlaced, "warmwat-people-visitors"),
+    makeBatch(visitorShirt, visitorsPlaced, "warmwat-people-shirts"),
+    makeBatch(monkGeometry(), monkCount, "warmwat-people-monks"),
+  ];
+  const shirtMesh = batches[1]?.mesh;
+  if (shirtMesh) {
+    const tint = new Color();
+    let shirtIndex = 0;
+    for (const look of looks) {
+      if (look.monk) continue;
+      tint.setHex(SHIRTS[look.shirt] ?? SHIRTS[0] ?? 0xc45c3e);
+      shirtMesh.setColorAt(shirtIndex, tint);
+      shirtIndex += 1;
+    }
+    if (shirtMesh.instanceColor) shirtMesh.instanceColor.needsUpdate = true;
+  }
 
   const group = new Group();
   group.name = "warmwat-people";
@@ -350,10 +387,12 @@ export function createPeople(host: WatHost): WatModule {
   }
 
   for (let i = 0; i < count; i += 1) {
-    const look = looks[i] ?? { batch: 0, monk: false };
-    const batch = batches[look.batch];
-    const slot = nextSlot[look.batch] ?? 0;
-    nextSlot[look.batch] = slot + 1;
+    const look = looks[i] ?? { shirt: 0, monk: false };
+    const batchIndex = look.monk ? 2 : 0;
+    const batch = batches[batchIndex];
+    const slot = nextSlot[batchIndex] ?? 0;
+    nextSlot[batchIndex] = slot + 1;
+    if (!look.monk) nextSlot[1] = (nextSlot[1] ?? 0) + 1;
     const groupIndex = Math.floor(i / groupSize);
     const crowd = crowds[groupIndex] ?? crowds[0];
     if (!batch || !crowd) continue;
@@ -364,7 +403,7 @@ export function createPeople(host: WatHost): WatModule {
     const fromCauseway = Boolean(crowd.path[0] && crowd.path[0].x > 600);
     const shelter = fromCauseway ? inlandShelter(i) : courtShelter(i);
     walkers.push({
-      batch: look.batch,
+      batch: batchIndex,
       slot,
       group: groupIndex,
       path: crowd.path,
@@ -385,9 +424,12 @@ export function createPeople(host: WatHost): WatModule {
   }
 
   let stormHold = false;
+  let separationFrame = 0;
   const stop = host.on((event) => {
     if (event === "storm" || event === "rain") stormHold = true;
-    if (event === "clear" || event === "dawn" || event === "evening") stormHold = false;
+    if (event === "clear" || event === "dawn" || event === "evening" || event === "rainbow") {
+      stormHold = false;
+    }
   });
 
   const writePose = (
@@ -412,6 +454,9 @@ export function createPeople(host: WatHost): WatModule {
     dummy.scale.set(walker.scale, walker.scale * crouch, walker.scale);
     dummy.updateMatrix();
     batch.mesh.setMatrixAt(walker.slot, dummy.matrix);
+    if (walker.batch === 0) {
+      batches[1]?.mesh.setMatrixAt(walker.slot, dummy.matrix);
+    }
   };
 
   const separate = (gap: number, hurry: boolean) => {
@@ -527,7 +572,8 @@ export function createPeople(host: WatHost): WatModule {
         walker.yaw = crowd.dir === 1 ? pose.yaw : pose.yaw + Math.PI;
       }
 
-      separate(gap, hurry);
+      separationFrame += 1;
+      if (separationFrame % SEPARATION_STRIDE === 1) separate(gap, hurry);
 
       for (let i = 0; i < walkers.length; i += 1) {
         const walker = walkers[i];

@@ -314,7 +314,7 @@ export function createLanterns(host: WatHost): WatModule {
       floater.z = spawn.z;
       floater.vy = 6.1 + hash01(i, 12) * 1.8;
       floater.seed = hash01(spawnSerial + i, 14);
-      floater.scale = 1.55 + hash01(i, 16) * 0.45;
+      floater.scale = 2.55 + hash01(i, 16) * 0.55;
       floater.western = spawn.x >= WEST_APPROACH_X;
     }
 
@@ -433,9 +433,10 @@ export function createLanterns(host: WatHost): WatModule {
           const dist = dummy.position.distanceTo(host.camera.position);
           const glowSize =
             floater.kind === "sky"
-              ? envelope * (2.4 + dist * 0.01)
+              ? envelope * (5.2 + dist * 0.032)
               : envelope * 1.35;
-          faceCamera(x, y + 0.7, z, Math.max(0.2, glowSize * flicker));
+          const glowCap = floater.kind === "sky" && floater.western ? 3.4 : 18;
+          faceCamera(x, y + 0.7, z, Math.min(glowCap, Math.max(0.2, glowSize * flicker)));
           glows.setMatrixAt(i, dummy.matrix);
           tint.setRGB(1, 0.9 + floater.seed * 0.08, 0.78);
           lanterns.setColorAt(i, tint);
