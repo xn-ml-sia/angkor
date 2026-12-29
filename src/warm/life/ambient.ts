@@ -1,0 +1,381 @@
+import { Group, Mesh, type Object3D } from "three";
+import type { LandDisc, MoodDials, PieceSpot, WarmIsland, WarmLook, WarmPiece } from "../contract";
+import { facetedBox, facetedCone, facetedCylinder, facetedIcosahedron } from "./geom";
+import { hash2, mix, wrapAngle } from "./math";
+import type { LifeBudget } from "./quality";
+
+const COATS = [0xc45a3a, 0x2f6e62, 0xd4a03a, 0x3d5a86, 0xc46a82, 0x6f8a42];
+const SKIN = 0xc9956a;
+
+interface Walker {
+  group: Group;
+  leftLeg: Mesh;
+  rightLeg: Mesh;
+  island: number;
+  spots: PieceSpot[];
+  from: number;
+  to: number;
+  t: number;
+  wait: number;
+  yaw: number;
+  phase: number;
+}
+
+interface Boat {
+  group: Group;
+  x: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  radius: number;
+  seed: number;
+  wake: number;
+}
+
+interface Bird {
+  mesh: Mesh;
+  wingL: Mesh;
+  wingR: Mesh;
+  radius: number;
+  height: number;
+  speed: number;
+  phase: number;
+}
+
+interface Lotus {
+  group: Group;
+  x: number;
+  z: number;
+  seed: number;
+}
+
+export interface AmbientLife {
+  root: Group;
+  walkers: Walker[];
+  boats: Boat[];
+  birds: Bird[];
+  lotus: Lotus[];
+  islands: WarmIsland[];
+  pieces: { piece: WarmPiece; spot: PieceSpot }[];
+}
+
+function mesh(geometry: ReturnType<typeof facetedBox>, material: ReturnType<WarmLook["material"]>): Mesh {
+  const item = new Mesh(geometry, material);
+  item.castShadow = true;
+  item.receiveShadow = true;
+  return item;
+}
+
+function makePerson(look: WarmLook, coat: number): { group: Group; leftLeg: Mesh; rightLeg: Mesh } {
+  const group = new Group();
+  const body = mesh(facetedBox(0.22, 0.32, 0.14), look.material("cloth", coat));
+  body.position.y = 0.42;
+  const head = mesh(facetedIcosahedron(0.1, 0), look.material("skin", SKIN));
+  head.position.y = 0.66;
+  const sash = mesh(facetedBox(0.24, 0.06, 0.16), look.material("cloth", 0xe8d2a0));
+  sash.position.y = 0.3;
+  const leftLeg = mesh(facetedBox(0.07, 0.26, 0.08), look.material("cloth", 0x3a2a28));
+  leftLeg.position.set(-0.06, 0.13, 0);
+  const rightLeg = mesh(facetedBox(0.07, 0.26, 0.08), look.material("cloth", 0x3a2a28));
+  rightLeg.position.set(0.06, 0.13, 0);
+  group.add(body, head, sash, leftLeg, rightLeg);
+  return { group, leftLeg, rightLeg };
+}
+
+function makeBoat(look: WarmLook): Group {
+  const group = new Group();
+  const hull = mesh(facetedBox(0.55, 0.22, 2.6), look.material("wood", 0x8a4a2c));
+  hull.position.y = 0.08;
+  const inner = mesh(facetedBox(0.38, 0.08, 2.2), look.material("wood", 0xc4a06a));
+  inner.position.y = 0.16;
+  const prow = mesh(facetedCone(0.16, 0.7, 4), look.material("wood", 0x6a3820));
+  prow.rotation.x = Math.PI * 0.5;
+  prow.position.set(0, 0.18, 1.45);
+  const stern = mesh(facetedBox(0.42, 0.28, 0.12), look.material("wood", 0x6a3820));
+  stern.position.set(0, 0.22, -1.28);
+  const canopy = mesh(facetedBox(0.5, 0.06, 0.7), look.material("cloth", 0xd8c48a));
+  canopy.position.set(0, 0.48, -0.15);
+  const pole = mesh(facetedCylinder(0.03, 0.03, 0.4, 5), look.material("wood", 0x4a3018));
+  pole.position.set(0, 0.32, -0.15);
+  group.add(hull, inner, prow, stern, canopy, pole);
+  return group;
+}
+
+function makeBird(look: WarmLook): { mesh: Mesh; wingL: Mesh; wingR: Mesh } {
+  const body = mesh(facetedCone(0.11, 0.38, 4), look.material("cloth", 0x2c2a28));
+  body.rotation.x = Math.PI * 0.5;
+  const wingL = mesh(facetedBox(0.55, 0.035, 0.16), look.material("cloth", 0x4a4640));
+  wingL.position.set(-0.28, 0.04, 0);
+  const wingR = mesh(facetedBox(0.55, 0.035, 0.16), look.material("cloth", 0x4a4640));
+  wingR.position.set(0.28, 0.04, 0);
+  body.add(wingL, wingR);
+  return { mesh: body, wingL, wingR };
+}
+
+function makeLotus(look: WarmLook): Group {
+  const group = new Group();
+  const pad = mesh(facetedCylinder(0.38, 0.4, 0.05, 5), look.material("foliage", 0x3f7a3a));
+  const bloom = new Group();
+  for (let i = 0; i < 5; i += 1) {
+    const petal = mesh(facetedCone(0.08, 0.22, 4), look.material("cloth", 0xe38aa8));
+    petal.rotation.z = 0.55;
+    petal.rotation.y = (i / 5) * Math.PI * 2;
+    petal.position.set(Math.cos((i / 5) * Math.PI * 2) * 0.08, 0.1, Math.sin((i / 5) * Math.PI * 2) * 0.08);
+    bloom.add(petal);
+  }
+  const heart = mesh(facetedIcosahedron(0.05, 0), look.material("glow", 0xf0c45a));
+  heart.position.y = 0.1;
+  bloom.add(heart);
+  group.add(pad, bloom);
+  return group;
+}
+
+export function createAmbient(look: WarmLook): AmbientLife {
+  const root = new Group();
+  root.name = "warm-ambient";
+  look.scene.add(root);
+  return { root, walkers: [], boats: [], birds: [], lotus: [], islands: [], pieces: [] };
+}
+
+function islandSpots(island: WarmIsland): PieceSpot[] {
+  if (island.slots.length > 0) return island.slots;
+  const spots: PieceSpot[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    spots.push({
+      x: island.disc.x + Math.cos(a) * island.disc.radius * 0.45,
+      y: 0.35,
+      z: island.disc.z + Math.sin(a) * island.disc.radius * 0.45,
+      yaw: a,
+    });
+  }
+  return spots;
+}
+
+export function addIslandLife(
+  life: AmbientLife,
+  look: WarmLook,
+  budget: LifeBudget,
+  island: WarmIsland,
+): void {
+  life.islands.push(island);
+  const index = life.islands.length - 1;
+  const spots = islandSpots(island);
+  const peopleWant = Math.min(
+    budget.maxPeople - life.walkers.length,
+    budget.peoplePerIsland,
+  );
+  for (let i = 0; i < peopleWant; i += 1) {
+    const coat = COATS[(index * 3 + i) % COATS.length] ?? 0xc45a3a;
+    const person = makePerson(look, coat);
+    const start = spots[i % spots.length];
+    if (start) person.group.position.set(start.x, start.y, start.z);
+    life.root.add(person.group);
+    life.walkers.push({
+      group: person.group,
+      leftLeg: person.leftLeg,
+      rightLeg: person.rightLeg,
+      island: index,
+      spots,
+      from: i % spots.length,
+      to: (i + 1) % spots.length,
+      t: hash2(index, i),
+      wait: hash2(i, index) * 1.4,
+      yaw: start?.yaw ?? 0,
+      phase: hash2(i, 4) * 10,
+    });
+  }
+
+  const lotusWant = Math.min(budget.maxLotus - life.lotus.length, budget.lotusPerIsland);
+  for (let i = 0; i < lotusWant; i += 1) {
+    const a = hash2(index + 2, i) * Math.PI * 2;
+    const r = island.disc.radius * (1.08 + hash2(i, index) * 0.35);
+    const lotus = makeLotus(look);
+    const x = island.disc.x + Math.cos(a) * r;
+    const z = island.disc.z + Math.sin(a) * r;
+    lotus.position.set(x, 0.04, z);
+    life.root.add(lotus);
+    life.lotus.push({ group: lotus, x, z, seed: hash2(i, index + 9) });
+  }
+
+  while (life.boats.length < Math.min(budget.boats, life.islands.length)) {
+    const seed = life.boats.length + 1;
+    const boat: Boat = {
+      group: makeBoat(look),
+      x: island.disc.x + island.disc.radius + 2.4,
+      z: island.disc.z,
+      yaw: hash2(seed, 3) * Math.PI * 2,
+      speed: 0.55 + hash2(seed, 5) * 0.25,
+      radius: island.disc.radius + 2.6 + seed * 0.8,
+      seed,
+      wake: 0,
+    };
+    life.root.add(boat.group);
+    life.boats.push(boat);
+  }
+
+  if (life.birds.length === 0) {
+    for (let i = 0; i < budget.birds; i += 1) {
+      const bird = makeBird(look);
+      life.root.add(bird.mesh);
+      life.birds.push({
+        mesh: bird.mesh,
+        wingL: bird.wingL,
+        wingR: bird.wingR,
+        radius: 7 + (i % 5) * 1.3,
+        height: 4.2 + (i % 4) * 0.55,
+        speed: 0.35 + (i % 3) * 0.08,
+        phase: i * 0.7,
+      });
+    }
+  }
+}
+
+export function addPieceLife(life: AmbientLife, piece: WarmPiece, spot: PieceSpot): void {
+  life.pieces.push({ piece, spot });
+}
+
+function disposeObject(object: Object3D): void {
+  object.traverse((child) => {
+    const item = child as Mesh;
+    if (item.isMesh) item.geometry.dispose();
+  });
+  object.removeFromParent();
+}
+
+export function updateAmbient(
+  life: AmbientLife,
+  look: WarmLook,
+  time: number,
+  dt: number,
+  mood: MoodDials,
+): void {
+  const stormSlow = 1 - mood.storm * 0.45;
+  for (const walker of life.walkers) {
+    if (walker.wait > 0) {
+      walker.wait -= dt;
+      walker.leftLeg.rotation.x = 0;
+      walker.rightLeg.rotation.x = 0;
+      continue;
+    }
+    const from = walker.spots[walker.from];
+    const to = walker.spots[walker.to];
+    if (!from || !to) continue;
+    walker.t += dt * 0.28 * stormSlow;
+    walker.phase += dt * 9;
+    if (walker.t >= 1) {
+      walker.t = 0;
+      walker.from = walker.to;
+      walker.to = (walker.to + 1) % walker.spots.length;
+      walker.wait = 0.6 + hash2(walker.from, walker.island) * 1.8;
+    }
+    const x = mix(from.x, to.x, walker.t);
+    const y = mix(from.y, to.y, walker.t);
+    const z = mix(from.z, to.z, walker.t);
+    walker.group.position.set(x, y + Math.abs(Math.sin(walker.phase)) * 0.03, z);
+    const want = Math.atan2(to.x - from.x, to.z - from.z);
+    walker.yaw += wrapAngle(want - walker.yaw) * (1 - Math.exp(-dt * 4));
+    walker.group.rotation.y = walker.yaw;
+    walker.leftLeg.rotation.x = Math.sin(walker.phase) * 0.55;
+    walker.rightLeg.rotation.x = Math.sin(walker.phase + Math.PI) * 0.55;
+  }
+
+  const cx = life.islands.reduce((sum, island) => sum + island.disc.x, 0) / Math.max(1, life.islands.length);
+  const cz = life.islands.reduce((sum, island) => sum + island.disc.z, 0) / Math.max(1, life.islands.length);
+
+  for (const boat of life.boats) {
+    boat.yaw += dt * boat.speed * 0.18 * stormSlow;
+    boat.x = cx + Math.cos(boat.yaw) * boat.radius;
+    boat.z = cz + Math.sin(boat.yaw) * boat.radius;
+    const heading = boat.yaw + Math.PI * 0.5;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    const yF = look.waterHeight(boat.x + fx * 1.1, boat.z + fz * 1.1);
+    const yB = look.waterHeight(boat.x - fx * 1.1, boat.z - fz * 1.1);
+    const yL = look.waterHeight(boat.x - fz * 0.28, boat.z + fx * 0.28);
+    const yR = look.waterHeight(boat.x + fz * 0.28, boat.z - fx * 0.28);
+    const y = (yF + yB + yL + yR) * 0.25;
+    boat.group.position.set(boat.x, y + 0.04, boat.z);
+    boat.group.rotation.y = heading;
+    boat.group.rotation.x = Math.atan2(yB - yF, 2.2);
+    boat.group.rotation.z = Math.atan2(yL - yR, 0.56);
+    boat.wake -= dt;
+    if (boat.wake <= 0) {
+      boat.wake = 0.45;
+      look.ripple(boat.x - fx * 1.2, boat.z - fz * 1.2, 0.18);
+    }
+  }
+
+  for (const bird of life.birds) {
+    const angle = time * bird.speed + bird.phase;
+    const x = cx + Math.cos(angle) * bird.radius;
+    const z = cz + Math.sin(angle) * bird.radius * 0.86;
+    const y = bird.height + Math.sin(angle * 2.1) * 0.45 - mood.storm * 0.8;
+    bird.mesh.position.set(x, y, z);
+    bird.mesh.rotation.y = angle + Math.PI * 0.5;
+    const flap = Math.sin(time * 10 + bird.phase) * 0.55;
+    bird.wingL.rotation.z = flap;
+    bird.wingR.rotation.z = -flap;
+  }
+
+  for (const lotus of life.lotus) {
+    const y = look.waterHeight(lotus.x, lotus.z);
+    lotus.group.position.set(
+      lotus.x,
+      y + 0.03 + Math.sin(time * 1.3 + lotus.seed * 8) * 0.015,
+      lotus.z,
+    );
+    lotus.group.rotation.y = lotus.seed * 6 + Math.sin(time * 0.4 + lotus.seed) * 0.08;
+  }
+}
+
+export function discsOf(life: AmbientLife): LandDisc[] {
+  return life.islands.map((island) => island.disc);
+}
+
+export function spotsOf(life: AmbientLife): PieceSpot[] {
+  if (life.pieces.length > 0) return life.pieces.map((entry) => entry.spot);
+  return life.islands.flatMap((island) => islandSpots(island));
+}
+
+export function clearAmbient(life: AmbientLife): void {
+  for (const walker of life.walkers) disposeObject(walker.group);
+  for (const boat of life.boats) disposeObject(boat.group);
+  for (const bird of life.birds) disposeObject(bird.mesh);
+  for (const lotus of life.lotus) disposeObject(lotus.group);
+  life.walkers.length = 0;
+  life.boats.length = 0;
+  life.birds.length = 0;
+  life.lotus.length = 0;
+  life.islands.length = 0;
+  life.pieces.length = 0;
+}
+
+export function disposeAmbient(life: AmbientLife): void {
+  clearAmbient(life);
+  life.root.removeFromParent();
+}
+
+export function openWater(
+  life: AmbientLife,
+  fallbackX = 0,
+  fallbackZ = 8,
+): { x: number; z: number; yaw: number } {
+  const discs = discsOf(life);
+  if (discs.length === 0) return { x: fallbackX, z: fallbackZ, yaw: 0.15 };
+  let best = { x: fallbackX, z: fallbackZ, yaw: 0.15, score: -1 };
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2;
+    const x = 7.2 + Math.cos(a) * 3.4;
+    const z = 7.4 + Math.sin(a) * 3.2;
+    let nearest = 99;
+    for (const disc of discs) {
+      nearest = Math.min(nearest, Math.hypot(x - disc.x, z - disc.z) - disc.radius);
+    }
+    const score = nearest + Math.max(0, z) * 0.08;
+    if (score > best.score) {
+      best = { x, z, yaw: Math.atan2(-x, -z), score };
+    }
+  }
+  return { x: best.x, z: best.z, yaw: best.yaw };
+}
