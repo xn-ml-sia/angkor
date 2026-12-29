@@ -3,6 +3,7 @@ import {
   type CameraPresetId,
 } from "../scene/cameraPresets";
 import type { ReconstructionLayerMode } from "../reconstruction/reconstructionLayer";
+import type { LookMode } from "../pointcloud/runtime";
 import {
   TIME_OF_DAY_LIST,
   type TimeOfDayId,
@@ -17,6 +18,8 @@ export interface HudHandles {
   setStatus: (message: string) => void;
   setGustMode: (enabled: boolean) => void;
   setLayerMode: (mode: ReconstructionLayerMode) => void;
+  setLook: (look: LookMode) => void;
+  setLookEnabled: (enabled: boolean) => void;
   setTimeOfDay: (id: TimeOfDayId) => void;
   setSoundEnabled: (enabled: boolean) => void;
   setFilmMode: (enabled: boolean) => void;
@@ -28,6 +31,7 @@ export interface HudCallbacks {
   onGustToggle: (enabled: boolean) => void;
   onReverseWind: () => void;
   onLayerMode: (mode: ReconstructionLayerMode) => void;
+  onLook: (look: LookMode) => void;
   onTimeOfDay: (id: TimeOfDayId) => void;
   onSoundToggle: (enabled: boolean) => void;
   onFilmMode: () => void;
@@ -37,6 +41,11 @@ const LAYER_MODES: Array<{ id: ReconstructionLayerMode; label: string }> = [
   { id: "lowpoly", label: "Low-Poly" },
   { id: "hybrid", label: "Hybrid" },
   { id: "tiles", label: "3D Tiles" },
+];
+
+const LOOK_MODES: Array<{ id: LookMode; label: string }> = [
+  { id: "lowpoly", label: "Low-Poly" },
+  { id: "points", label: "Points" },
 ];
 
 export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles {
@@ -67,6 +76,13 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
           ${LAYER_MODES.map(
             (mode) =>
               `<button type="button" data-layer="${mode.id}">${mode.label}</button>`,
+          ).join("")}
+        </div>
+        <p class="hud-layer-label">Look</p>
+        <div class="hud-layers" role="group" aria-label="Look">
+          ${LOOK_MODES.map(
+            (look) =>
+              `<button type="button" data-look="${look.id}">${look.label}</button>`,
           ).join("")}
         </div>
         <p class="hud-layer-label">Time of Day</p>
@@ -115,6 +131,13 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
     button.addEventListener("click", () => {
       const mode = button.dataset.layer as ReconstructionLayerMode;
       callbacks.onLayerMode(mode);
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>("[data-look]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const look = button.dataset.look as LookMode;
+      callbacks.onLook(look);
     });
   });
 
@@ -171,6 +194,15 @@ export function mountHud(root: HTMLElement, callbacks: HudCallbacks): HudHandles
       root.querySelectorAll<HTMLButtonElement>("[data-layer]").forEach((button) => {
         button.classList.toggle("is-active", button.dataset.layer === mode);
       });
+    },
+    setLook: (look) => {
+      root.querySelectorAll<HTMLButtonElement>("[data-look]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.look === look);
+      });
+    },
+    setLookEnabled: (enabled) => {
+      const points = root.querySelector<HTMLButtonElement>("[data-look='points']");
+      if (points) points.disabled = !enabled;
     },
     setTimeOfDay: (id) => {
       root.querySelectorAll<HTMLButtonElement>("[data-tod]").forEach((button) => {

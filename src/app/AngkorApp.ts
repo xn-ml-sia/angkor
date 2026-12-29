@@ -68,6 +68,8 @@ import { createWarmWatRuntime, type WarmWatRuntime } from "../warmwat/runtime";
 import type { WatEvent } from "../warmwat/host";
 import { LoadQueue } from "./loadQueue";
 import { applyTerrainSnap, type TerrainSnapState } from "./terrainSnap";
+import { PointCloudRuntime, type LookMode } from "../pointcloud/runtime";
+import type { Segment } from "../pointcloud/contract";
 
 export class AngkorApp {
   private readonly canvas: HTMLCanvasElement;
@@ -134,6 +136,8 @@ export class AngkorApp {
   private warmwatNaga: Object3D | null = null;
   private readonly soundWaterCenters: Vector3[] = [];
   private readonly soundSanctuary = new Vector3();
+  private readonly points: PointCloudRuntime;
+  private pendingPointsLook = false;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     assertBakedFrame();
@@ -216,6 +220,7 @@ export class AngkorApp {
       },
       onReverseWind: () => this.wind.reverse(),
       onLayerMode: (mode) => this.setLayerMode(mode),
+      onLook: (look) => this.setLook(look),
       onTimeOfDay: (id) => this.setTimeOfDay(id),
       onSoundToggle: (enabled) => {
         void this.sound.setEnabled(enabled).then(() => {
@@ -274,10 +279,22 @@ export class AngkorApp {
       this.reconstruction.water.moatCenter,
     );
     this.warmwat.setSoundEnabled(this.sound.enabled);
+    this.points = new PointCloudRuntime({
+      scene: this.scene,
+      camera: this.camera,
+      renderer: this.renderer,
+      hudRoot,
+      getQuality: () => this.renderRuntime.getSettings().tier,
+      ensureWorld: () => this.ensurePark(),
+    });
+    this.pendingPointsLook = params.get("look") === "points";
+    this.hud.setLook("lowpoly");
+    this.hud.setLookEnabled(!this.filmMode);
     if (this.filmMode) {
       this.weather.setEnabled(false);
       this.weatherHud.setVisible(false);
       this.warmwatHud.setVisible(false);
+      this.points.setAllowed(false);
     }
     mountTempleDrawer(hudRoot, (temple) => {
       this.ensurePark();
@@ -386,6 +403,7 @@ export class AngkorApp {
     if (!this.filmMode) {
       this.hud.setStatus("Stylized low-poly Angkor Wat");
     }
+    this.applyPendingPointsLook();
   }
 
   private ensurePark(): void {
@@ -438,6 +456,7 @@ export class AngkorApp {
     this.weather.update(Math.min(0.35, frameDt), time / 1000, TIME_OF_DAY[this.timeOfDay]);
     this.warmwat.setQuality(this.renderRuntime.getSettings().tier);
     this.warmwat.update(time / 1000, Math.min(0.35, frameDt));
+    this.points.update(time / 1000, Math.min(0.35, frameDt));
     this.syncWarmWatRevealAndPeople();
     this.rippleNagaIfVisible(time / 1000);
     this.courtyard.update(dt, this.wind);
@@ -457,6 +476,7 @@ export class AngkorApp {
     );
     this.tileset.update(this.camera, this.renderer);
     this.reassertExplorationAtmosphere();
+    this.points.applyPointsAtmosphere();
     if (this.warmwat.isActive() && this.revealProgress < 0.999) {
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -467,7 +487,7 @@ export class AngkorApp {
         this.camera.position.distanceTo(this.courtyard.origin) < 90,
       foliageLive: this.lowpoly.group.visible,
       windTime: this.wind.time,
-      shadowsWanted: zoom.altitudeM < 1800,
+      shadowsWanted: zoom.altitudeM < 1800 && !this.points.isActive(),
       galleryShadows:
         this.cameraRig.activePreset === "baluster-gallery" ||
         this.cameraRig.activePreset === "baluster-detail",
@@ -492,6 +512,7 @@ export class AngkorApp {
     this.filmAutoplay = autoplay;
     this.filmEnterQueued = true;
     this.filmApiReady = false;
+    this.pendingPointsLook = false;
     this.hud.setFilmMode(true);
     this.weather.setEnabled(false);
     this.weatherHud.setVisible(false);
@@ -500,6 +521,9 @@ export class AngkorApp {
     this.warmwat.setActive(false);
     this.warmwatHud.setVisible(false);
     this.warmwatHud.setPostcardVisible(false);
+    this.points.setAllowed(false);
+    this.hud.setLook("lowpoly");
+    this.hud.setLookEnabled(false);
     this.filmHud.setVisible(true);
     this.filmHud.setHeadless(this.filmHeadless);
     this.renderRuntime.setFilmLocked(true);
@@ -561,6 +585,9 @@ export class AngkorApp {
     this.weatherHud.setWeather(this.weather.getWeather());
     this.warmwat.setActive(this.layerMode !== "tiles");
     this.warmwatHud.setVisible(this.layerMode !== "tiles");
+    this.points.setAllowed(this.layerMode === "lowpoly");
+    this.hud.setLookEnabled(this.layerMode === "lowpoly");
+    this.hud.setLook(this.points.getLook());
     this.filmHud.setVisible(false);
     this.renderRuntime.setFilmActive(false);
     this.renderRuntime.setFilmLocked(this.filmHeadless);
@@ -645,7 +672,11 @@ export class AngkorApp {
 
   private updateTilesetStatus(): void {
     if (this.layerMode === "lowpoly") {
-      if (this.worldReady) this.hud.setStatus("Stylized low-poly Angkor Wat");
+      if (this.worldReady) {
+        this.hud.setStatus(
+          this.points.isActive() ? "Point-cloud Angkor Wat" : "Stylized low-poly Angkor Wat",
+        );
+      }
       return;
     }
     const telemetry = this.tileset.getTelemetry();
@@ -734,6 +765,34 @@ export class AngkorApp {
     if (flew && !animate) this.syncZoom();
   }
 
+  private applyPendingPointsLook(): void {
+    if (!this.pendingPointsLook || this.filmMode || !this.worldReady) return;
+    this.pendingPointsLook = false;
+    this.setLook("points");
+  }
+
+  private setLook(look: LookMode): void {
+    if (look === "points" && (this.filmMode || this.layerMode !== "lowpoly")) {
+      this.hud.setLook(this.points.getLook());
+      return;
+    }
+    this.points.setLook(look);
+    this.hud.setLook(this.points.getLook());
+    if (this.points.isActive()) {
+      this.hud.setStatus("Point-cloud Angkor Wat");
+    } else if (this.layerMode === "lowpoly" && this.worldReady) {
+      this.hud.setStatus("Stylized low-poly Angkor Wat");
+    }
+    this.renderRuntime.markWorldChanged();
+  }
+
+  private syncPointsLook(): void {
+    const allowed = !this.filmMode && this.layerMode === "lowpoly";
+    this.points.setAllowed(allowed);
+    this.hud.setLookEnabled(allowed);
+    this.hud.setLook(this.points.getLook());
+  }
+
   private setLayerMode(mode: ReconstructionLayerMode): void {
     this.layerMode = mode;
     if (mode !== "lowpoly") {
@@ -750,6 +809,7 @@ export class AngkorApp {
     this.courtyard.group.visible = mode !== "tiles";
     this.hud.setLayerMode(mode);
     this.syncWarmWatActivity();
+    this.syncPointsLook();
     if (mode === "lowpoly") {
       this.restoreBakedElevation();
       this.hud.setStatus(
@@ -1071,6 +1131,8 @@ export class AngkorApp {
         groundY: this.reconstruction.groundY,
         waterY: this.reconstruction.waterY,
         layerMode: this.reconstruction.getMode(),
+        look: this.points.getLook(),
+        pointsActive: this.points.isActive(),
         timeOfDay: this.timeOfDay,
         weather: this.weather.getWeather(),
         weatherMood: this.weather.getMood(),
@@ -1102,6 +1164,9 @@ export class AngkorApp {
         if (temple) this.flyToTemple(temple, animate);
       },
       setLayerMode: (mode: ReconstructionLayerMode) => this.setLayerMode(mode),
+      setLook: (look: LookMode) => this.setLook(look),
+      setSegmentVisible: (segment: Segment, visible: boolean) =>
+        this.points.setSegmentVisible(segment, visible),
       setTimeOfDay: (id: TimeOfDayId) => this.setTimeOfDay(id),
       setWeather: (id: WeatherId) => this.setWeather(id),
       strikeWeather: () => this.weather.strikeNow(),
@@ -1129,6 +1194,7 @@ export class AngkorApp {
         const zoom = this.syncZoom();
         this.renderRuntime.markWorldChanged();
         this.renderer.shadowMap.needsUpdate = true;
+        this.points.applyPointsAtmosphere();
         this.renderer.render(this.scene, this.camera);
         if (this.park && this.labels) {
           this.labels.update(

@@ -24,6 +24,11 @@ body,
   background: #d7a56a;
 }
 
+body.points-mode,
+body.points-mode #app {
+  background: #000000;
+}
+
 #app {
   position: relative;
 }
@@ -238,6 +243,7 @@ body,
   position: absolute;
   top: 22px;
   right: 24px;
+  z-index: 21;
   width: min(260px, calc(100vw - 48px));
   max-height: calc(100vh - 132px);
   overflow: auto;
@@ -305,6 +311,16 @@ body,
   font-size: 12px;
 }
 
+.hud-layers button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hud-layers button:disabled:hover {
+  border-color: var(--panel-border);
+  color: var(--ink);
+}
+
 .hud-hint {
   margin: 0 0 10px;
   color: var(--muted);
@@ -324,8 +340,46 @@ body,
 
 body.film-mode .hud,
 body.film-mode .temple-drawer,
-body.film-mode .temple-labels {
+body.film-mode .temple-labels,
+body.film-mode .pc-segment-host {
   display: none;
+}
+
+.pc-segment-host {
+  pointer-events: auto;
+  position: static;
+  width: 100%;
+  margin: 8px 0 10px;
+}
+
+.pc-segment-host[hidden] {
+  display: none;
+}
+
+.pc-segment-host .pc-segment-panel {
+  pointer-events: auto;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 8px 8px 6px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: none;
+}
+
+.pc-segment-host .pc-segment-row {
+  min-height: 24px;
+  padding: 2px 4px;
+}
+
+@media (max-width: 760px) {
+  .pc-segment-host {
+    margin: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pc-segment-host .pc-segment-panel {
+    width: 100%;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .film-layer {
