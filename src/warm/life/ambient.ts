@@ -69,62 +69,62 @@ function mesh(geometry: ReturnType<typeof facetedBox>, material: ReturnType<Warm
 
 function makePerson(look: WarmLook, coat: number): { group: Group; leftLeg: Mesh; rightLeg: Mesh } {
   const group = new Group();
-  const body = mesh(facetedBox(0.48, 0.62, 0.28), look.material("cloth", coat));
-  body.position.y = 1.03;
-  const head = mesh(facetedIcosahedron(0.22, 0), look.material("skin", SKIN));
-  head.position.y = 1.54;
-  const sash = mesh(facetedBox(0.52, 0.1, 0.32), look.material("cloth", 0xe8d2a0));
-  sash.position.y = 0.78;
-  const leftLeg = mesh(facetedBox(0.16, 0.72, 0.18), look.material("cloth", 0x3a2a28));
-  leftLeg.position.set(-0.14, 0.36, 0);
-  const rightLeg = mesh(facetedBox(0.16, 0.72, 0.18), look.material("cloth", 0x3a2a28));
-  rightLeg.position.set(0.14, 0.36, 0);
+  const body = mesh(facetedBox(0.13, 0.16, 0.08), look.material("cloth", coat));
+  body.position.y = 0.26;
+  const head = mesh(facetedIcosahedron(0.055, 0), look.material("skin", SKIN));
+  head.position.y = 0.395;
+  const sash = mesh(facetedBox(0.14, 0.03, 0.09), look.material("cloth", 0xe8d2a0));
+  sash.position.y = 0.2;
+  const leftLeg = mesh(facetedBox(0.045, 0.18, 0.05), look.material("cloth", 0x3a2a28));
+  leftLeg.position.set(-0.035, 0.09, 0);
+  const rightLeg = mesh(facetedBox(0.045, 0.18, 0.05), look.material("cloth", 0x3a2a28));
+  rightLeg.position.set(0.035, 0.09, 0);
   group.add(body, head, sash, leftLeg, rightLeg);
   return { group, leftLeg, rightLeg };
 }
 
 function makeBoat(look: WarmLook): Group {
   const group = new Group();
-  const hull = mesh(facetedBox(1.05, 0.38, 4.6), look.material("wood", 0x8a4a2c));
-  hull.position.y = 0.12;
-  const inner = mesh(facetedBox(0.72, 0.12, 3.9), look.material("wood", 0xc4a06a));
-  inner.position.y = 0.26;
-  const prow = mesh(facetedCone(0.28, 1.15, 4), look.material("wood", 0x6a3820));
+  const hull = mesh(facetedBox(0.38, 0.14, 1.55), look.material("wood", 0x8a4a2c));
+  hull.position.y = 0.05;
+  const inner = mesh(facetedBox(0.26, 0.05, 1.3), look.material("wood", 0xc4a06a));
+  inner.position.y = 0.1;
+  const prow = mesh(facetedCone(0.1, 0.42, 4), look.material("wood", 0x6a3820));
   prow.rotation.x = Math.PI * 0.5;
-  prow.position.set(0, 0.28, 2.7);
-  const stern = mesh(facetedBox(0.78, 0.48, 0.18), look.material("wood", 0x6a3820));
-  stern.position.set(0, 0.36, -2.3);
-  const canopy = mesh(facetedBox(0.95, 0.08, 1.3), look.material("cloth", 0xd8c48a));
-  canopy.position.set(0, 0.95, -0.2);
-  const pole = mesh(facetedCylinder(0.05, 0.05, 0.7, 5), look.material("wood", 0x4a3018));
-  pole.position.set(0, 0.62, -0.2);
+  prow.position.set(0, 0.1, 0.95);
+  const stern = mesh(facetedBox(0.28, 0.16, 0.07), look.material("wood", 0x6a3820));
+  stern.position.set(0, 0.12, -0.78);
+  const canopy = mesh(facetedBox(0.34, 0.03, 0.46), look.material("cloth", 0xd8c48a));
+  canopy.position.set(0, 0.32, -0.08);
+  const pole = mesh(facetedCylinder(0.018, 0.018, 0.24, 5), look.material("wood", 0x4a3018));
+  pole.position.set(0, 0.2, -0.08);
   group.add(hull, inner, prow, stern, canopy, pole);
   return group;
 }
 
 function makeBird(look: WarmLook): { mesh: Group; wingL: Group; wingR: Group } {
   const bird = new Group();
-  const body = mesh(facetedCone(0.038, 0.15, 4), look.material("cloth", 0x3d3832));
+  const body = mesh(facetedCone(0.032, 0.13, 4), look.material("cloth", 0x3d3832));
   body.rotation.x = Math.PI * 0.5;
-  const head = mesh(facetedIcosahedron(0.026, 0), look.material("cloth", 0x2a2622));
-  head.position.set(0, 0.012, 0.085);
-  const beak = mesh(facetedCone(0.01, 0.04, 4), look.material("cloth", 0xc4a05a));
+  const head = mesh(facetedIcosahedron(0.022, 0), look.material("cloth", 0x2a2622));
+  head.position.set(0, 0.01, 0.072);
+  const beak = mesh(facetedCone(0.008, 0.034, 4), look.material("cloth", 0xc4a05a));
   beak.rotation.x = Math.PI * 0.5;
-  beak.position.set(0, 0.008, 0.12);
-  const tail = mesh(facetedBox(0.028, 0.01, 0.06), look.material("cloth", 0x4a433c));
-  tail.position.set(0, 0.004, -0.095);
+  beak.position.set(0, 0.006, 0.1);
+  const tail = mesh(facetedBox(0.024, 0.008, 0.05), look.material("cloth", 0x4a433c));
+  tail.position.set(0, 0.003, -0.08);
 
   const wingMat = look.material("cloth", 0x4f4840);
   const wingL = new Group();
-  wingL.position.set(-0.02, 0.012, 0.01);
-  const left = mesh(facetedBox(0.15, 0.01, 0.05), wingMat);
-  left.position.set(-0.075, 0, 0);
+  wingL.position.set(-0.018, 0.01, 0.008);
+  const left = mesh(facetedBox(0.132, 0.008, 0.042), wingMat);
+  left.position.set(-0.066, 0, 0);
   wingL.add(left);
 
   const wingR = new Group();
-  wingR.position.set(0.02, 0.012, 0.01);
-  const right = mesh(facetedBox(0.15, 0.01, 0.05), wingMat);
-  right.position.set(0.075, 0, 0);
+  wingR.position.set(0.018, 0.01, 0.008);
+  const right = mesh(facetedBox(0.132, 0.008, 0.042), wingMat);
+  right.position.set(0.066, 0, 0);
   wingR.add(right);
 
   bird.add(body, head, beak, tail, wingL, wingR);
@@ -133,17 +133,17 @@ function makeBird(look: WarmLook): { mesh: Group; wingL: Group; wingR: Group } {
 
 function makeLotus(look: WarmLook): Group {
   const group = new Group();
-  const pad = mesh(facetedCylinder(0.38, 0.4, 0.05, 5), look.material("foliage", 0x3f7a3a));
+  const pad = mesh(facetedCylinder(0.19, 0.2, 0.03, 5), look.material("foliage", 0x3f7a3a));
   const bloom = new Group();
   for (let i = 0; i < 5; i += 1) {
-    const petal = mesh(facetedCone(0.08, 0.22, 4), look.material("cloth", 0xe38aa8));
+    const petal = mesh(facetedCone(0.04, 0.11, 4), look.material("cloth", 0xe38aa8));
     petal.rotation.z = 0.55;
     petal.rotation.y = (i / 5) * Math.PI * 2;
-    petal.position.set(Math.cos((i / 5) * Math.PI * 2) * 0.08, 0.1, Math.sin((i / 5) * Math.PI * 2) * 0.08);
+    petal.position.set(Math.cos((i / 5) * Math.PI * 2) * 0.04, 0.05, Math.sin((i / 5) * Math.PI * 2) * 0.04);
     bloom.add(petal);
   }
-  const heart = mesh(facetedIcosahedron(0.05, 0), look.material("glow", 0xf0c45a));
-  heart.position.y = 0.1;
+  const heart = mesh(facetedIcosahedron(0.026, 0), look.material("glow", 0xf0c45a));
+  heart.position.y = 0.05;
   bloom.add(heart);
   group.add(pad, bloom);
   return group;
@@ -314,19 +314,19 @@ export function updateAmbient(
     const heading = boat.yaw + Math.PI * 0.5;
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    const yF = look.waterHeight(boat.x + fx * 2.2, boat.z + fz * 2.2);
-    const yB = look.waterHeight(boat.x - fx * 2.2, boat.z - fz * 2.2);
-    const yL = look.waterHeight(boat.x - fz * 0.52, boat.z + fx * 0.52);
-    const yR = look.waterHeight(boat.x + fz * 0.52, boat.z - fx * 0.52);
+    const yF = look.waterHeight(boat.x + fx * 0.8, boat.z + fz * 0.8);
+    const yB = look.waterHeight(boat.x - fx * 0.8, boat.z - fz * 0.8);
+    const yL = look.waterHeight(boat.x - fz * 0.2, boat.z + fx * 0.2);
+    const yR = look.waterHeight(boat.x + fz * 0.2, boat.z - fx * 0.2);
     const y = (yF + yB + yL + yR) * 0.25;
-    boat.group.position.set(boat.x, y + 0.06, boat.z);
+    boat.group.position.set(boat.x, y + 0.03, boat.z);
     boat.group.rotation.y = heading;
-    boat.group.rotation.x = Math.atan2(yB - yF, 4.4);
-    boat.group.rotation.z = Math.atan2(yL - yR, 1.04);
+    boat.group.rotation.x = Math.atan2(yB - yF, 1.6);
+    boat.group.rotation.z = Math.atan2(yL - yR, 0.4);
     boat.wake -= dt;
     if (boat.wake <= 0) {
       boat.wake = 0.45;
-      look.ripple(boat.x - fx * 2.4, boat.z - fz * 2.4, 0.22);
+      look.ripple(boat.x - fx * 0.9, boat.z - fz * 0.9, 0.16);
     }
   }
 

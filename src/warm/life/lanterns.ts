@@ -25,14 +25,14 @@ export interface LanternField {
 
 function makeLantern(look: WarmLook): Group {
   const group = new Group();
-  const paper = new Mesh(facetedCylinder(0.2, 0.16, 0.42, 6), look.material("glow", 0xffb15a));
+  const paper = new Mesh(facetedCylinder(0.07, 0.055, 0.14, 6), look.material("glow", 0xffb15a));
   paper.castShadow = false;
-  const cap = new Mesh(facetedBox(0.24, 0.05, 0.24), look.material("wood", 0x6a4328));
-  cap.position.y = 0.23;
-  const base = new Mesh(facetedBox(0.22, 0.04, 0.22), look.material("wood", 0x5a3820));
-  base.position.y = -0.22;
-  const flame = new Mesh(facetedCylinder(0.04, 0.05, 0.08, 5), look.material("glow", 0xffe0a0));
-  flame.position.y = -0.02;
+  const cap = new Mesh(facetedBox(0.085, 0.018, 0.085), look.material("wood", 0x6a4328));
+  cap.position.y = 0.078;
+  const base = new Mesh(facetedBox(0.08, 0.014, 0.08), look.material("wood", 0x5a3820));
+  base.position.y = -0.076;
+  const flame = new Mesh(facetedCylinder(0.014, 0.018, 0.028, 5), look.material("glow", 0xffe0a0));
+  flame.position.y = -0.008;
   group.add(paper, cap, base, flame);
   return group;
 }
@@ -66,7 +66,7 @@ function spawnPoint(
     const r = (disc?.radius ?? 4) + 1.15 + hash2(i, 6) * 2.6;
     return {
       x: (disc?.x ?? 0) + Math.cos(a) * r,
-      y: 0.28,
+      y: 0.12,
       z: (disc?.z ?? 0) + Math.sin(a) * r,
       mode: "float",
     };
@@ -75,7 +75,7 @@ function spawnPoint(
   const r = (disc?.radius ?? 4) * (0.42 + hash2(i, 7) * 0.48);
   return {
     x: (disc?.x ?? 0) + Math.cos(a) * r,
-    y: 0.92,
+    y: 0.72,
     z: (disc?.z ?? 0) + Math.sin(a) * r,
     mode: "rise",
   };
@@ -127,11 +127,11 @@ export function updateLanterns(field: LanternField, look: WarmLook, time: number
     const driftZ = Math.cos(time * 0.42 + lantern.seed * 9) * (lantern.mode === "float" ? 0.48 : 0.26);
     let y: number;
     if (lantern.mode === "float") {
-      y = water + 0.26 + Math.sin(time * 1.4 + lantern.seed * 8) * 0.05;
+      y = water + 0.11 + Math.sin(time * 1.4 + lantern.seed * 8) * 0.02;
     } else {
       const rise =
-        lantern.age < 1.2 ? lantern.age * lantern.age * 0.55 : lantern.age * lantern.vy * 0.55;
-      y = Math.max(water + 0.7, lantern.y + rise);
+        lantern.age < 1.2 ? lantern.age * lantern.age * 0.42 : lantern.age * lantern.vy * 0.45;
+      y = Math.max(water + 0.28, lantern.y + rise);
     }
     lantern.group.position.set(lantern.x + driftX, y, lantern.z + driftZ);
     lantern.group.rotation.y = lantern.seed * 6 + time * 0.2;

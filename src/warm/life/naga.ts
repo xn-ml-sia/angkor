@@ -16,20 +16,20 @@ import { mix, ramp, smooth } from "./math";
 const BODY = 0x2a6e58;
 const BELLY = 0xd4bc7a;
 const HOOD = 0xc9a24a;
-const CREST = 0xe6d08a;
 const UP = new Vector3(0, 1, 0);
 const DIR = new Vector3();
 const TURN = new Quaternion();
 const NEXT = new Vector3();
 
-/** Kit islands are about 5.3–6.6 m across; a prasat is about 3.5 m tall. */
-export const BODY_LENGTH = 8.4;
-export const BODY_PAD = 1.7;
-export const COIL = 1.35;
-export const BODY_RADIUS = 0.98;
-const TAIL_RADIUS = 0.42;
-const HEAD_LIFT = 4.35;
-const TAIL_DEPTH = 2.7;
+/** Diorama units. A house piece is about 2.4 tall; the naga stays about 5.5 tall. */
+export const BODY_LENGTH = 7.6;
+export const BODY_PAD = 1.55;
+export const COIL = 1.2;
+export const BODY_RADIUS = 0.86;
+const TAIL_RADIUS = 0.38;
+const HEAD_LIFT = 3.22;
+const TAIL_DEPTH = 3.15;
+const SEGMENT_LENGTH = 1.62;
 
 export interface NagaShow {
   group: Group;
@@ -178,21 +178,22 @@ export function createNagaShow(look: WarmLook, segments: number): NagaShow {
   group.visible = false;
 
   const bodyMat = look.material("stone", BODY);
-  const bellyMat = look.material("stone", BELLY);
+  const bandMat = look.material("stone", BELLY);
   for (let i = 0; i < segments; i += 1) {
     const t = i / Math.max(1, segments - 1);
     const radius = mix(BODY_RADIUS, TAIL_RADIUS, t);
     const segment = new Group();
     segment.name = `naga-seg-${i}`;
     segment.userData.radius = radius;
-    const core = mesh(
-      facetedCylinder(radius * 0.92, radius, 1.22, 7),
-      i % 2 === 0 ? bodyMat : bellyMat,
-    );
+    const core = mesh(facetedCylinder(radius * 0.94, radius, SEGMENT_LENGTH, 8), bodyMat);
     segment.add(core);
-    const ridge = mesh(facetedBox(radius * 0.2, 0.86, radius * 0.16), look.material("stone", CREST));
-    ridge.position.z = radius * 0.88;
-    segment.add(ridge);
+    if (i % 2 === 1) {
+      const band = mesh(
+        facetedCylinder(radius * 1.02, radius * 1.02, 0.16, 8),
+        bandMat,
+      );
+      segment.add(band);
+    }
     group.add(segment);
   }
 
@@ -256,11 +257,14 @@ function bodyPoint(
   const sway = Math.sin(time * 1.05) * 0.12 * lift;
   const localX = coilAt(u, time, lift) + sway;
   const localZ = u * BODY_LENGTH;
-  const head = mix(0.2, HEAD_LIFT, lift);
-  const arch = Math.pow(1 - Math.min(u, 0.62) / 0.62, 1.15);
-  const plunge = smooth((u - 0.46) / 0.2) * (TAIL_DEPTH + 1.4);
-  const wave = Math.sin(u * Math.PI * 2) * 0.28 * lift * (1 - smooth((u - 0.4) / 0.2));
-  const y = head * arch - plunge + wave + Math.sin(time * 1.4 + u * 3.2) * 0.04 * lift;
+  const head = mix(0.18, HEAD_LIFT, lift);
+  const arch = Math.pow(1 - Math.min(u, 0.68) / 0.68, 1.22);
+  const plunge = smooth((u - 0.62) / 0.32) * (TAIL_DEPTH + 1.15);
+  const y =
+    head * arch -
+    plunge +
+    Math.sin(u * Math.PI * 2) * 0.18 * lift * (1 - smooth((u - 0.5) / 0.2)) +
+    Math.sin(time * 1.4 + u * 3.2) * 0.035 * lift;
   const cos = Math.cos(show.yaw);
   const sin = Math.sin(show.yaw);
   return {
@@ -288,20 +292,29 @@ export function updateNaga(
   for (let i = 0; i < count; i += 1) {
     const segment = segments[i];
     if (!segment) continue;
-    const u = (i + 0.4) / Math.max(1, count);
-    const point = bodyPoint(show, u, lift, t);
-    const next = bodyPoint(show, Math.min(1, u + 0.04), lift, t);
-    segment.position.set(point.x, point.y, point.z);
+    const u0 = i / Math.max(1, count);
+    const u1 = (i + 1) / Math.max(1, count);
+    const point = bodyPoint(show, u0, lift, t);
+    const next = bodyPoint(show, u1, lift, t);
+    segment.position.set(
+      (point.x + next.x) * 0.5,
+      (point.y + next.y) * 0.5,
+      (point.z + next.z) * 0.5,
+    );
     DIR.set(next.x - point.x, next.y - point.y, next.z - point.z);
-    if (DIR.lengthSq() < 1e-6) DIR.set(0, -1, 0);
-    DIR.normalize();
+    const span = DIR.length();
+    if (span < 1e-6) DIR.set(0, -1, 0);
+    else DIR.multiplyScalar(1 / span);
     TURN.setFromUnitVectors(UP, DIR);
     segment.quaternion.copy(TURN);
-    const appear = smooth(lift * 1.22 - u * 0.16);
+    const appear = smooth(lift * 1.22 - u0 * 0.16);
     segment.scale.setScalar(mix(0.4, 1, appear));
+    const core = segment.children[0];
+    if (core) core.scale.y = Math.max(0.35, (span + 0.16) / SEGMENT_LENGTH);
     const radius = typeof segment.userData.radius === "number" ? segment.userData.radius : BODY_RADIUS;
-    const water = show.waterHeight(point.x, point.z);
-    segment.visible = appear > 0.04 && point.y + radius + 1.1 > water;
+    const water = show.waterHeight(segment.position.x, segment.position.z);
+    const top = Math.max(point.y, next.y) + radius;
+    segment.visible = appear > 0.04 && top > water - 1.8;
   }
 
   const crown = show.group.getObjectByName("naga-crown");
