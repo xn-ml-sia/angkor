@@ -7,7 +7,6 @@ export interface LifeBudget {
   birds: number;
   lotusPerIsland: number;
   maxLotus: number;
-  rain: number;
   lanterns: number;
   nagaSegments: number;
   lightningBolts: number;
@@ -22,7 +21,6 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
       birds: 5,
       lotusPerIsland: 4,
       maxLotus: 12,
-      rain: 160,
       lanterns: 12,
       nagaSegments: 14,
       lightningBolts: 1,
@@ -36,7 +34,6 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
       birds: 9,
       lotusPerIsland: 6,
       maxLotus: 22,
-      rain: 420,
       lanterns: 22,
       nagaSegments: 18,
       lightningBolts: 2,
@@ -49,7 +46,6 @@ export function lifeBudget(quality: WarmQuality): LifeBudget {
     birds: 14,
     lotusPerIsland: 8,
     maxLotus: 32,
-    rain: 780,
     lanterns: 36,
     nagaSegments: 22,
     lightningBolts: 3,
