@@ -43,6 +43,7 @@ interface Floater {
   vy: number;
   seed: number;
   scale: number;
+  western: boolean;
 }
 
 const PAPER = 0xffc070;
@@ -52,9 +53,7 @@ const WOOD = 0x8a5340;
 const GLOW = 0xff9a3c;
 const ENTRANCE_HEAD_Y = 3.16;
 const RAIL_HEAD_Y = 0.72;
-/** Gate finial is about 0.9 m; keep nearby sky lanterns from reading larger. */
-const FINIAL_APPARENT = 0.55 / 55;
-const LANTERN_HEIGHT_M = 1.7;
+const WEST_APPROACH_X = 480;
 
 function hash01(i: number, salt: number): number {
   const n = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -204,6 +203,7 @@ export function createLanterns(host: WatHost): WatModule {
       vy: 2.6,
       seed: hash01(i, 3),
       scale: 1,
+      western: false,
     });
     hideInstance(lanterns, i, dummy);
     hideInstance(glows, i, dummy);
@@ -303,6 +303,7 @@ export function createLanterns(host: WatHost): WatModule {
       floater.vy = 6.1 + hash01(i, 12) * 1.8;
       floater.seed = hash01(spawnSerial + i, 14);
       floater.scale = 1.55 + hash01(i, 16) * 0.45;
+      floater.western = spawn.x >= WEST_APPROACH_X;
     }
 
     for (let i = 0; i < waterCap; i += 1) {
@@ -323,6 +324,7 @@ export function createLanterns(host: WatHost): WatModule {
       floater.vy = 0;
       floater.seed = hash01(spawnSerial + i, 21);
       floater.scale = 0.72 + hash01(i, 18) * 0.22;
+      floater.western = false;
     }
     spawnSerial += 17;
   };
@@ -374,7 +376,8 @@ export function createLanterns(host: WatHost): WatModule {
         if (floater.kind === "sky") {
           x =
             floater.x +
-            Math.sin(t * 0.55 + floater.seed * 40) * 0.7 * Math.min(1, t);
+            Math.sin(t * 0.55 + floater.seed * 40) * 0.7 * Math.min(1, t) +
+            t * 0.22;
           y = floater.y + floater.vy * t;
           z =
             floater.z +
@@ -402,24 +405,17 @@ export function createLanterns(host: WatHost): WatModule {
             Math.cos(time * 0.7 + floater.seed) * 0.06,
           );
         }
-        const dist = dummy.position.distanceTo(host.camera.position);
-        let drawScale = Math.max(0.05, envelope * flicker);
-        if (floater.kind === "sky") {
-          const maxScale = (FINIAL_APPARENT * dist) / LANTERN_HEIGHT_M;
-          drawScale = Math.min(drawScale, Math.max(0.08, maxScale));
-        }
-        dummy.scale.setScalar(drawScale);
+        const westernScale = floater.kind === "sky" && floater.western ? 0.28 : 1;
+        dummy.scale.setScalar(Math.max(0.05, envelope * flicker * westernScale));
         dummy.updateMatrix();
         lanterns.setMatrixAt(i, dummy.matrix);
 
-        let glowSize =
+        const dist = dummy.position.distanceTo(host.camera.position);
+        const glowSize =
           floater.kind === "sky"
             ? envelope * (2.4 + dist * 0.01)
             : envelope * 1.35;
-        if (floater.kind === "sky") {
-          glowSize = Math.min(glowSize, FINIAL_APPARENT * dist);
-        }
-        faceCamera(x, y + 0.7 * drawScale, z, Math.max(0.12, glowSize * flicker));
+        faceCamera(x, y + 0.7, z, Math.max(0.2, glowSize * flicker));
         glows.setMatrixAt(i, dummy.matrix);
         tint.setRGB(1, 0.9 + floater.seed * 0.08, 0.78);
         lanterns.setColorAt(i, tint);

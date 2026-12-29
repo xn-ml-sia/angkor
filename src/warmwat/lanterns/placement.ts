@@ -70,7 +70,9 @@ function causewayLampPoses(host: WatHost, spacing: number): LampPose[] {
       poses.push({
         x,
         y: railY,
-        z: CAUSEWAY.z + side * CAUSEWAY_RAIL_Z,
+        z:
+          CAUSEWAY.z +
+          side * (side > 0 ? CAUSEWAY_RAIL_Z + 1.6 : CAUSEWAY_RAIL_Z),
         yaw: 0,
         kind: "rail",
       });
@@ -165,11 +167,11 @@ export function skySpawnPoint(
     x = 70 + hash01(index, 3) * 40;
     z = SANCTUARY.z + (hash01(index, 7) - 0.5) * 36;
   } else if (courtyard === 2 || courtyard === 3) {
-    x = WEST_GATE.x - 28 + hash01(index, 5) * 22;
-    z = WEST_GATE.z + (hash01(index, 8) - 0.5) * 16;
+    x = WEST_GATE.x - 22 + hash01(index, 5) * 36;
+    z = WEST_GATE.z + (hash01(index, 8) - 0.5) * 18;
   } else if (courtyard === 4) {
-    x = 88 + hash01(index, 6) * 36;
-    z = SANCTUARY.z + (hash01(index, 10) - 0.5) * 42;
+    x = 600 + hash01(index, 6) * 40;
+    z = CAUSEWAY.z + (hash01(index, 10) - 0.5) * 8;
   } else {
     x = 150 + hash01(index, 2) * 50;
     z = SANCTUARY.z + (hash01(index, 12) - 0.5) * 48;
