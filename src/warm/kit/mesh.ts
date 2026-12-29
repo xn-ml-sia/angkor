@@ -190,10 +190,10 @@ export function irregularPrism(
   for (let i = 0; i < sides; i += 1) {
     const a = i * 2 + 1;
     const b = ((i + 1) % sides) * 2 + 1;
-    indices.push(topCenter, a, b);
+    indices.push(topCenter, b, a);
     const c = i * 2;
     const d = ((i + 1) % sides) * 2;
-    indices.push(botCenter, d, c);
+    indices.push(botCenter, c, d);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));

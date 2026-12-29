@@ -342,7 +342,7 @@ function buildMember(mats: Mats, member: string, seed: number, digit: number): B
     case "small-gate":
       return buildGopura(mats, 0.84, "small-gate");
     case "stone-arch":
-      return buildSimpleStone(mats, seed, "stone-arch");
+      return buildGopura(mats, 0.9, "stone-arch");
     case "gallery":
       return buildGallery(mats, "gallery", false);
     case "gallery-corner":
