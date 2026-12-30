@@ -26,6 +26,7 @@ const MAX_GUSTS = 12;
 export class WindField {
   readonly ambientDirection = new Vector3(0.82, 0.04, 0.28).normalize();
   ambientStrength = 0.55;
+  weatherBoost = 1;
   reversed = false;
   time = 0;
 
@@ -34,6 +35,10 @@ export class WindField {
 
   setTime(time: number): void {
     this.time = time;
+  }
+
+  setWeatherBoost(boost: number): void {
+    this.weatherBoost = Math.max(0.4, boost);
   }
 
   update(dt: number): void {
@@ -83,7 +88,8 @@ export class WindField {
       0.12 * Math.sin(this.time * 1.9 + position.x * 0.15);
 
     const reverseEase = this.reverseBlend * this.reverseBlend * (3 - 2 * this.reverseBlend);
-    const signedStrength = this.ambientStrength * breezePulse * (0.35 + 0.65 * reverseEase);
+    const signedStrength =
+      this.ambientStrength * this.weatherBoost * breezePulse * (0.35 + 0.65 * reverseEase);
 
     target.copy(this.ambientDirection).multiplyScalar(signedStrength);
 

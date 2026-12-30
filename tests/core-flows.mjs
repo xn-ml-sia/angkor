@@ -124,6 +124,83 @@ async function testWalkFly(page) {
   }
 }
 
+async function testWarmWatTyping(page) {
+  await page.locator("[data-preset='overview']").click();
+  await page.waitForFunction(() => window.__ANGKOR__.getState().preset === "overview", null, {
+    timeout: 300000,
+  });
+  await page.locator("[data-warmwat-write]").click();
+  await page.waitForFunction(() => window.__ANGKOR__.warmwatTyping().open === true, null, {
+    timeout: 300000,
+  });
+  const opened = await page.evaluate(() => window.__ANGKOR__.warmwatTyping());
+  assert(opened.open === true, "Write should open the typing overlay");
+  assert(opened.revealProgress === 1, `Write should leave the temple standing, got ${opened.revealProgress}`);
+
+  const beforeWalk = await state(page);
+  await page.keyboard.down("KeyW");
+  await waitForAnimationFrames(page, 8);
+  await page.keyboard.up("KeyW");
+  const afterWalk = await state(page);
+  assert(
+    vectorsClose(beforeWalk.camera, afterWalk.camera, 0.08),
+    "Camera walked while the typing overlay was open",
+  );
+
+  const typingLine = page.locator(".warmwat-typing-line");
+  await typingLine.click();
+  await typingLine.fill("");
+  await typingLine.dispatchEvent("input");
+  await page.keyboard.type("naga night");
+  await page.waitForFunction(() => window.__ANGKOR__.getState().naga?.visible === true, null, {
+    timeout: 300000,
+  });
+  await page.waitForFunction(
+    () => {
+      const current = window.__ANGKOR__.getState();
+      return current.weather === "night" && current.warmwatMood.night > 0.2;
+    },
+    null,
+    { timeout: 300000 },
+  );
+  const fired = await state(page);
+  assert(fired.weather === "night", `Typing night should switch weather, got ${fired.weather}`);
+  assert(fired.warmwatMood.night > 0.2, "Typing night should raise Warm Wat night mood");
+
+  await page.locator("[data-warmwat-write]").click();
+  await page.waitForFunction(() => window.__ANGKOR__.warmwatTyping().open === false, null, {
+    timeout: 300000,
+  });
+  await page.waitForFunction(() => window.__ANGKOR__.warmwatTyping().revealProgress === 1, null, {
+    timeout: 300000,
+  });
+  const restored = await page.evaluate(() => window.__ANGKOR__.warmwatTyping());
+  assert(restored.open === false, "Closing Write should hide the typing overlay");
+  assert(restored.revealProgress === 1, "Closing Write should restore the temple");
+
+  await page.locator("[data-warmwat-rebuild]").click();
+  await page.waitForFunction(() => window.__ANGKOR__.warmwatTyping().open === true, null, {
+    timeout: 300000,
+  });
+  const rebuilding = await page.evaluate(() => window.__ANGKOR__.warmwatTyping());
+  assert(rebuilding.revealProgress === 0, `Rebuild should sink the temple, got ${rebuilding.revealProgress}`);
+  await typingLine.click();
+  await typingLine.fill("");
+  await typingLine.dispatchEvent("input");
+  await page.keyboard.type("naga");
+  await page.waitForFunction(
+    () =>
+      window.__ANGKOR__.getState().naga?.visible === true &&
+      window.__ANGKOR__.warmwatTyping().revealProgress === 1,
+    null,
+    { timeout: 300000 },
+  );
+  await page.locator("[data-warmwat-write]").click();
+  await page.waitForFunction(() => window.__ANGKOR__.warmwatTyping().open === false, null, {
+    timeout: 300000,
+  });
+}
+
 async function testFilmMode(browser, baseUrl) {
   const page = await openApp(browser, baseUrl, "/?mode=film&headless=1&t=0");
   await page.waitForFunction(() => window.__ANGKOR_FILM__?.ready === true, null, { timeout: 300000 });
@@ -134,6 +211,8 @@ async function testFilmMode(browser, baseUrl) {
   }));
   assert(film.duration === 90, `Film duration ${film.duration} != 90`);
   assert(film.fps === 24, `Film fps ${film.fps} != 24`);
+  const filmState = await page.evaluate(() => window.__ANGKOR__?.getState?.() ?? null);
+  assert(filmState?.warmwatActive === false, "Warm Wat should stay off in film mode");
 
   const seekA = await page.evaluate(() => {
     window.__ANGKOR_FILM__.seek(12);
@@ -179,6 +258,7 @@ export async function runCoreFlows({ browser, baseUrl }) {
     ["temple search and fly-to", () => testTempleSearchFlyTo(page)],
     ["continuous zoom", () => testContinuousZoom(page)],
     ["walk/fly", () => testWalkFly(page)],
+    ["warm wat typing", () => testWarmWatTyping(page)],
   ];
   try {
     for (const [name, run] of cases) {

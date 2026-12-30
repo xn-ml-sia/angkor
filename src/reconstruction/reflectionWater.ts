@@ -25,6 +25,9 @@ const WATER_SHADER = {
     tDiffuse: { value: null },
     textureMatrix: { value: null },
     time: { value: 0 },
+    rain: { value: 0 },
+    storm: { value: 0 },
+    night: { value: 0 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -42,8 +45,20 @@ const WATER_SHADER = {
     uniform vec3 skyColor;
     uniform sampler2D tDiffuse;
     uniform float time;
+    uniform float rain;
+    uniform float storm;
+    uniform float night;
     varying vec4 vUv;
     varying vec3 vWorld;
+
+    float rainRipple(vec2 p, float t) {
+      vec2 cell = floor(p);
+      vec2 f = fract(p) - 0.5;
+      float n = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+      float age = fract(t * (0.55 + n * 0.7) + n);
+      float ring = abs(length(f) - age * 0.48);
+      return smoothstep(0.045, 0.0, ring) * (1.0 - age);
+    }
 
     void main() {
       float waveA = sin(vWorld.x * 0.11 + time * 1.15);
@@ -52,10 +67,18 @@ const WATER_SHADER = {
       vec4 uv = vUv;
       uv.x += (waveA + waveC) * 0.01 * uv.w;
       uv.y += (waveB - waveC) * 0.008 * uv.w;
+      float ripples = 0.0;
+      if (rain > 0.01) {
+        ripples = rainRipple(vWorld.xz * 0.42, time) + rainRipple(vWorld.xz * 0.73 + 11.2, time * 1.17);
+        uv.xy += ripples * rain * 0.012 * uv.w;
+      }
       vec4 reflection = texture2DProj(tDiffuse, uv);
       float shimmer = 0.05 * (waveA * 0.5 + 0.5) + 0.035 * (waveB * 0.5 + 0.5);
-      vec3 mirrored = mix(reflection.rgb, skyColor, 0.06);
+      vec3 mirrored = mix(reflection.rgb, skyColor, 0.06 + storm * 0.08 + night * 0.04);
       vec3 water = mix(color, mirrored, 0.78) + shimmer * vec3(0.07, 0.09, 0.08);
+      water += ripples * rain * vec3(0.16, 0.2, 0.22);
+      water = mix(water, water * vec3(0.72, 0.78, 0.86), storm * 0.28);
+      water += vec3(0.18, 0.12, 0.05) * night * 0.08;
       gl_FragColor = vec4(water, 0.96);
     }
   `,
@@ -67,6 +90,7 @@ export interface ReflectionWater {
   moatCenter: Vector3;
   update: (time: number) => void;
   setAtmosphere: (waterColor: number, skyColor: number) => void;
+  setWeather: (rain: number, storm: number, night: number) => void;
   setVisible: (visible: boolean) => void;
   setHeadlessQuality: () => void;
   setPreviewQuality: () => void;
@@ -143,6 +167,9 @@ export function createReflectionWater(): ReflectionWater {
         time: { value: 0 },
         color: { value: new Color(0x4f7d78) },
         skyColor: { value: new Color(0xf0b15e) },
+        rain: { value: 0 },
+        storm: { value: 0 },
+        night: { value: 0 },
       },
       transparent: true,
       depthWrite: false,
@@ -159,10 +186,22 @@ export function createReflectionWater(): ReflectionWater {
         uniform float time;
         uniform vec3 color;
         uniform vec3 skyColor;
+        uniform float rain;
+        uniform float storm;
+        uniform float night;
         varying vec3 vWorld;
         void main() {
           float wave = sin(vWorld.x * 0.03 + time * 0.8) * 0.5 + cos(vWorld.z * 0.027 + time * 0.6) * 0.5;
           vec3 shaded = mix(color, skyColor, 0.1) + wave * 0.04;
+          if (rain > 0.01) {
+            vec2 cell = floor(vWorld.xz * 0.38);
+            float n = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+            float age = fract(time * (0.6 + n * 0.5) + n);
+            float ring = abs(length(fract(vWorld.xz * 0.38) - 0.5) - age * 0.48);
+            shaded += smoothstep(0.05, 0.0, ring) * (1.0 - age) * rain * vec3(0.14, 0.18, 0.2);
+          }
+          shaded = mix(shaded, shaded * vec3(0.7, 0.76, 0.84), storm * 0.3);
+          shaded += vec3(0.16, 0.1, 0.04) * night * 0.07;
           gl_FragColor = vec4(shaded, 0.9);
         }
       `,
@@ -206,6 +245,18 @@ export function createReflectionWater(): ReflectionWater {
       const fill = moatFill.material as ShaderMaterial;
       fill.uniforms.color.value.set(waterColor);
       fill.uniforms.skyColor.value.set(skyColor);
+    },
+    setWeather: (rain, storm, night) => {
+      for (const reflector of reflectors) {
+        const material = reflector.material as ShaderMaterial;
+        if (material.uniforms.rain) material.uniforms.rain.value = rain;
+        if (material.uniforms.storm) material.uniforms.storm.value = storm;
+        if (material.uniforms.night) material.uniforms.night.value = night;
+      }
+      const fill = moatFill.material as ShaderMaterial;
+      fill.uniforms.rain.value = rain;
+      fill.uniforms.storm.value = storm;
+      fill.uniforms.night.value = night;
     },
     setVisible: (visible) => {
       group.visible = visible;
